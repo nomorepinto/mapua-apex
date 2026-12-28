@@ -57,6 +57,13 @@ export interface SaafDraft {
   budgetItems: BudgetItem[]
   /** Dependent organization ids chosen for collaboration (empty = none). */
   dependentOrgs: string[]
+  /** Higher council option: wait for collaborating org signatories before advancing. */
+  waitForCollaboratorSignatories?: boolean
+  /** Higher council option: require each collaborating org to file a separate proposal and post-eval under the same event. */
+  requireSeparateProposal?: boolean
+  /** Set when submitting a collaborating org's linked proposal under a higher council event. */
+  parentEventId?: string
+  parentSubmissionId?: string
 }
 
 export type SubmissionActionData = {

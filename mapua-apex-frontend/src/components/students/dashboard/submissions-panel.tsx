@@ -227,6 +227,16 @@ export function SubmissionsPanel() {
                     {sub.is_collaboration ? (
                       <CollabBadge role={sub.role ?? "proponent"} />
                     ) : null}
+                    {sub.is_separate_collab_proposal ? (
+                      <span className="ml-2 inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 align-middle">
+                        Linked Collab
+                      </span>
+                    ) : null}
+                    {sub.role === "dependent" && sub.allows_separate_proposal ? (
+                      <span className="ml-2 inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 align-middle">
+                        Proposal required
+                      </span>
+                    ) : null}
                     {/* Mobile: the STATUS column is hidden, so the badge rides
                         under the title instead of forcing a horizontal scroll. */}
                     <span className="mt-1 block w-fit sm:hidden">

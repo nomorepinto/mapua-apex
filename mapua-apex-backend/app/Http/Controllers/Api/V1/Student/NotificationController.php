@@ -89,7 +89,7 @@ class NotificationController extends Controller
         bool $requireProponent,
     ): array {
         $item = $submissions->require($event, $submission);
-        $proponentOrgKey = (string) ($events->handle($event)['GSI1PK'] ?? '');
+        $proponentOrgKey = (string) ($item['GSI1PK'] ?? ($events->handle($event)['GSI1PK'] ?? ''));
         $access->authorize($item, CognitoIdentity::organizationId($request), $proponentOrgKey, requireProponent: $requireProponent);
 
         return $item;

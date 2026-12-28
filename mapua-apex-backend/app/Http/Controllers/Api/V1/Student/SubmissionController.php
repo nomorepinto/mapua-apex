@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Student;
 
+use App\Aws\DynamoDb\CollaborationCompliance;
 use App\Aws\DynamoDb\DynamoKeys;
 use App\Aws\DynamoDb\GetEvent;
 use App\Aws\DynamoDb\GetSubmission;
@@ -26,6 +27,7 @@ class SubmissionController extends Controller
         Request $request,
         ListOrgSubmissions $list,
         ListCollaborationSubmissions $collaborations,
+        CollaborationCompliance $compliance,
     ): AnonymousResourceCollection {
         $organizationId = CognitoIdentity::organizationId($request);
 
@@ -44,7 +46,7 @@ class SubmissionController extends Controller
 
         foreach ($items as $item) {
             $key = ($item['PK'] ?? '').'|'.($item['SK'] ?? '');
-            $unique[$key] = $item;
+            $unique[$key] = $compliance->attach($item);
         }
 
         usort($unique, static fn (array $a, array $b): int => strcmp(
@@ -73,14 +75,16 @@ class SubmissionController extends Controller
         GetSubmission $submissions,
         SubmissionAccess $access,
         SignatoryChainResolver $chain,
+        CollaborationCompliance $compliance,
     ): SubmissionResource {
         $item = $submissions->require($event, $submission);
         $organizationId = CognitoIdentity::organizationId($request);
         $proponentOrgKey = (string) ($events->handle($event)['GSI1PK'] ?? '');
-        $access->authorize($item, $organizationId, $proponentOrgKey);
+        $itemOwnerKey = (string) ($item['GSI1PK'] ?? $proponentOrgKey);
+        $access->authorize($item, $organizationId, $itemOwnerKey);
 
         // Tag the view so dependents render read-only in the client.
-        $item['role'] = $proponentOrgKey !== '' && $proponentOrgKey === DynamoKeys::organization($organizationId)
+        $item['role'] = $itemOwnerKey !== '' && $itemOwnerKey === DynamoKeys::organization($organizationId)
             ? 'proponent'
             : 'dependent';
 
@@ -91,6 +95,7 @@ class SubmissionController extends Controller
         }
 
         $item['signatory_chain'] = $chain->handle($item);
+        $item = $compliance->attach($item);
 
         return new SubmissionResource($item);
     }

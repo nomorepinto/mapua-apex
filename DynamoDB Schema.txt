@@ -78,7 +78,11 @@ current_signatory: SIGNATORY#uuid
 signatory_sequence: [ SIGNATORY#uuid ]   (ordered routing snapshot, written at submit time; the ONLY stored form of the chain — signatory_chain is derived at read time, never persisted)
 collaboration: {
   dependent_organization_ids: [ ORGANIZATION#uuid ]   (index-only collaboration dependents; empty/absent = no collaboration)
+  wait_for_collaborator_signatories: boolean   (optional, default true; higher-council proponents may set false to skip waiting on dependent orgs' signatories)
+  require_separate_proposal: boolean   (optional, default false; higher-council proponents may set true to require each dependent org to file its own proposal and post-eval under the same EVENT#)
 }
+parent_submission_id: string   (sparse: set on a dependent org's separate child submission linked to the higher council master submission under the same EVENT#)
+is_separate_collab_proposal: boolean   (sparse: true on a dependent org's separate child submission)
 GSI1PK: ORGANIZATION#uuid
 GSI1SK: SUBMISSION#uuid
 GSI2PK: SIGNATORY#uuid   (sparse: present while pending or returned on a desk)

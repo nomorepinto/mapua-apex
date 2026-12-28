@@ -23,22 +23,54 @@ final class WriteSubmission
      */
     public function create(string $organizationId, array $payload): array
     {
-        $dependents = $this->resolveDependents($organizationId, $payload);
-        $signatoryIds = $this->sequence->signatoryIdsForCollaboration($organizationId, $dependents, $payload);
+        $eventId = (string) $payload['event_id'];
+        $parentSubHint = is_string($payload['parent_submission_id'] ?? null)
+            ? DynamoKeys::strip($payload['parent_submission_id'], 'SUBMISSION#')
+            : null;
+        $eventContext = $this->ensureEvent($eventId, $organizationId, $parentSubHint);
+        $isSeparateChild = $eventContext['is_separate_child'];
+
+        $dependents = $isSeparateChild ? [] : $this->resolveDependents($organizationId, $payload);
+        $collabOptions = $isSeparateChild
+            ? ['wait_for_collaborator_signatories' => true, 'require_separate_proposal' => false]
+            : $this->resolveCollaborationOptions($organizationId, $dependents, $payload);
+
+        $normalizedPayload = $payload;
+        $normalizedPayload['collaboration'] = array_merge(
+            is_array($payload['collaboration'] ?? null) ? $payload['collaboration'] : [],
+            $collabOptions,
+        );
+
+        $signatoryIds = $this->sequence->signatoryIdsForCollaboration($organizationId, $dependents, $normalizedPayload);
         $sequence = $this->sequenceKeys($signatoryIds);
         $currentSignatory = $sequence[0];
-
-        $eventId = (string) $payload['event_id'];
-        $this->ensureEvent($eventId, $organizationId);
 
         $sentAt = DynamoKeys::now();
         $submissionId = (string) Str::uuid();
 
         // Validate + plan bookings BEFORE the submission is written, so a slot
         // conflict aborts 409 with nothing persisted.
-        $plan = $this->planBookings($organizationId, $eventId, $submissionId, $payload, []);
+        $plan = $this->planBookings($organizationId, $eventId, $submissionId, $normalizedPayload, []);
 
-        $item = $this->submissionItem($organizationId, $eventId, $submissionId, $payload, $currentSignatory, $sequence, $sentAt, 'pending', $dependents, $plan['refs']);
+        $item = $this->submissionItem(
+            $organizationId,
+            $eventId,
+            $submissionId,
+            $normalizedPayload,
+            $currentSignatory,
+            $sequence,
+            $sentAt,
+            'pending',
+            $dependents,
+            $plan['refs'],
+            $collabOptions,
+        );
+
+        if ($isSeparateChild && $eventContext['parent_submission_id'] !== null) {
+            $item['parent_submission_id'] = $eventContext['parent_submission_id'];
+            $item['is_separate_collab_proposal'] = true;
+        }
+
         $this->items->put($item, 'attribute_not_exists(PK)');
 
         $this->bookings->commit($plan['items']);
@@ -167,8 +199,13 @@ final class WriteSubmission
      */
     public function update(string $organizationId, string $eventId, string $submissionId, array $payload): array
     {
-        $this->events->forOrganization($eventId, $organizationId);
         $existing = $this->submissions->require($eventId, $submissionId);
+        $ownerKey = (string) ($existing['GSI1PK'] ?? ($this->events->handle($eventId)['GSI1PK'] ?? ''));
+
+        if ($ownerKey !== DynamoKeys::organization($organizationId)) {
+            abort(404);
+        }
+
         $status = $existing['status'] ?? null;
 
         if ($status === 'approved') {
@@ -188,7 +225,13 @@ final class WriteSubmission
         }
 
         $dependents = $this->resolveDependents($organizationId, $payload);
-        $signatoryIds = $this->sequence->signatoryIdsForCollaboration($organizationId, $dependents, $payload);
+        $collabOptions = $this->resolveCollaborationOptions($organizationId, $dependents, $payload);
+        $normalizedPayload = $payload;
+        $normalizedPayload['collaboration'] = array_merge(
+            is_array($payload['collaboration'] ?? null) ? $payload['collaboration'] : [],
+            $collabOptions,
+        );
+        $signatoryIds = $this->sequence->signatoryIdsForCollaboration($organizationId, $dependents, $normalizedPayload);
         $sequence = $this->sequenceKeys($signatoryIds);
         $existingDesk = $existing['current_signatory'] ?? null;
         $keepDesk = $status === 'returned'
@@ -203,9 +246,27 @@ final class WriteSubmission
         // validating before any write. On success release the old holds and commit
         // the new ones.
         $oldRefs = $this->existingBookingRefs($existing);
-        $plan = $this->planBookings($organizationId, $eventId, $submissionId, $payload, $oldRefs);
+        $plan = $this->planBookings($organizationId, $eventId, $submissionId, $normalizedPayload, $oldRefs);
 
-        $item = $this->submissionItem($organizationId, $eventId, $submissionId, $payload, $currentSignatory, $sequence, $sentAt, 'pending', $dependents, $plan['refs']);
+        $item = $this->submissionItem(
+            $organizationId,
+            $eventId,
+            $submissionId,
+            $normalizedPayload,
+            $currentSignatory,
+            $sequence,
+            $sentAt,
+            'pending',
+            $dependents,
+            $plan['refs'],
+            $collabOptions,
+        );
+
+        if (is_string($existing['parent_submission_id'] ?? null) && $existing['parent_submission_id'] !== '') {
+            $item['parent_submission_id'] = $existing['parent_submission_id'];
+            $item['is_separate_collab_proposal'] = true;
+        }
+
         $this->items->put($item);
 
         $this->bookings->releaseRefs($oldRefs);
@@ -297,16 +358,65 @@ final class WriteSubmission
         return array_map(static fn (string $id): string => DynamoKeys::signatory($id), $signatoryIds);
     }
 
-    private function ensureEvent(string $eventId, string $organizationId): void
+    /**
+     * Resolve collaboration flags. Only higher-council proponents with
+     * collaborating orgs may opt out of waiting for collaborator signatories or
+     * require separate proposals under the same event.
+     *
+     * @param  list<string>  $dependents
+     * @param  array<string, mixed>  $payload
+     * @return array{wait_for_collaborator_signatories: bool, require_separate_proposal: bool}
+     */
+    private function resolveCollaborationOptions(string $organizationId, array $dependents, array $payload): array
+    {
+        if ($dependents === []) {
+            return [
+                'wait_for_collaborator_signatories' => true,
+                'require_separate_proposal' => false,
+            ];
+        }
+
+        $org = $this->organizations->get($organizationId) ?? [];
+        $isHigherCouncil = ($org['is_higher_council'] ?? false) === true;
+
+        if (! $isHigherCouncil) {
+            return [
+                'wait_for_collaborator_signatories' => true,
+                'require_separate_proposal' => false,
+            ];
+        }
+
+        $wait = data_get($payload, 'collaboration.wait_for_collaborator_signatories');
+        $requireSeparate = data_get($payload, 'collaboration.require_separate_proposal');
+
+        return [
+            'wait_for_collaborator_signatories' => is_bool($wait) ? $wait : true,
+            'require_separate_proposal' => is_bool($requireSeparate) ? $requireSeparate : false,
+        ];
+    }
+
+    /**
+     * @return array{is_separate_child: bool, parent_submission_id: string|null}
+     */
+    private function ensureEvent(string $eventId, string $organizationId, ?string $parentSubmissionId = null): array
     {
         $event = $this->events->handle($eventId);
 
         if ($event !== null && ($event['GSI1PK'] ?? null) !== DynamoKeys::organization($organizationId)) {
-            abort(404);
+            $master = $this->findAllowedParentCollaboration($eventId, $organizationId, $parentSubmissionId);
+
+            if ($master === null) {
+                abort(404);
+            }
+
+            return [
+                'is_separate_child' => true,
+                'parent_submission_id' => DynamoKeys::strip($master['SK'] ?? null, 'SUBMISSION#'),
+            ];
         }
 
         if ($event !== null) {
-            return;
+            return ['is_separate_child' => false, 'parent_submission_id' => null];
         }
 
         $sentAt = DynamoKeys::now();
@@ -319,6 +429,46 @@ final class WriteSubmission
             'GSI1PK' => DynamoKeys::organization($organizationId),
             'GSI1SK' => $sentAt,
         ]);
+
+        return ['is_separate_child' => false, 'parent_submission_id' => null];
+    }
+
+    /**
+     * Locate a master submission on $eventId that invites $organizationId as a
+     * collaborating org under either independent-signatory or separate-proposal mode.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function findAllowedParentCollaboration(string $eventId, string $organizationId, ?string $parentSubmissionId): ?array
+    {
+        $callerKey = DynamoKeys::organization($organizationId);
+        $candidates = $parentSubmissionId !== null && $parentSubmissionId !== ''
+            ? array_filter([$this->submissions->handle($eventId, $parentSubmissionId)])
+            : $this->items->query([
+                'KeyConditionExpression' => 'PK = :pk AND begins_with(SK, :sk)',
+                'ExpressionAttributeValues' => [
+                    ':pk' => ['S' => DynamoKeys::event($eventId)],
+                    ':sk' => ['S' => 'SUBMISSION#'],
+                ],
+            ]);
+
+        foreach ($candidates as $candidate) {
+            $collab = is_array($candidate['collaboration'] ?? null) ? $candidate['collaboration'] : [];
+            $dependents = $collab['dependent_organization_ids'] ?? [];
+
+            if (! is_array($dependents) || ! in_array($callerKey, $dependents, true)) {
+                continue;
+            }
+
+            $wait = (bool) ($collab['wait_for_collaborator_signatories'] ?? true);
+            $requireSeparate = (bool) ($collab['require_separate_proposal'] ?? false);
+
+            if (! $wait || $requireSeparate) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -326,6 +476,7 @@ final class WriteSubmission
      * @param  list<string>  $signatorySequence
      * @param  list<string>  $dependentOrgIds
      * @param  list<array{pk: string, sk: string}>  $bookingRefs
+     * @param  array{wait_for_collaborator_signatories?: bool, require_separate_proposal?: bool}  $collabOptions
      * @return array<string, mixed>
      */
     private function submissionItem(
@@ -339,7 +490,20 @@ final class WriteSubmission
         string $status,
         array $dependentOrgIds,
         array $bookingRefs = [],
+        array $collabOptions = [],
     ): array {
+        $collaboration = [
+            'dependent_organization_ids' => array_map(
+                static fn (string $id): string => DynamoKeys::organization($id),
+                $dependentOrgIds,
+            ),
+        ];
+
+        if ($dependentOrgIds !== [] && $collabOptions !== []) {
+            $collaboration['wait_for_collaborator_signatories'] = (bool) ($collabOptions['wait_for_collaborator_signatories'] ?? true);
+            $collaboration['require_separate_proposal'] = (bool) ($collabOptions['require_separate_proposal'] ?? false);
+        }
+
         $item = [
             'PK' => DynamoKeys::event($eventId),
             'SK' => DynamoKeys::submission($submissionId),
@@ -347,12 +511,7 @@ final class WriteSubmission
             'sent_at' => $sentAt,
             'status' => $status,
             'signatory_sequence' => $signatorySequence,
-            'collaboration' => [
-                'dependent_organization_ids' => array_map(
-                    static fn (string $id): string => DynamoKeys::organization($id),
-                    $dependentOrgIds,
-                ),
-            ],
+            'collaboration' => $collaboration,
             'GSI1PK' => DynamoKeys::organization($organizationId),
             'GSI1SK' => DynamoKeys::submission($submissionId),
             'activity_classification' => $payload['activity_classification'],

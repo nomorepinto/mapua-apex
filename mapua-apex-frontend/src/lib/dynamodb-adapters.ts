@@ -39,7 +39,12 @@ export interface ApiSubmission {
   /** Collaboration dependents chosen by the proponent (plain ids, no prefix). */
   collaboration?: {
     dependent_organization_ids?: string[]
+    wait_for_collaborator_signatories?: boolean
+    require_separate_proposal?: boolean
   }
+  parent_submission_id?: string | null
+  is_separate_collab_proposal?: boolean
+  collaborator_statuses?: ApiCollaboratorStatus[]
   activity_classification?: {
     activity_type?: string
     total_org_members?: number
@@ -186,6 +191,17 @@ export interface ApiSignatoryChainLink {
   organization_name?: string | null
 }
 
+export interface ApiCollaboratorStatus {
+  organization_id: string
+  organization_name: string
+  submission_id: string | null
+  proposal_status: string
+  posteval_status: string
+  proposal_completed: boolean
+  posteval_completed: boolean
+  credited: boolean
+}
+
 export interface ApiDeadline {
   event_id: string
   deadline_id: string
@@ -265,7 +281,7 @@ export function buildSaafApiPayload(
   reservationDraft?: ReservationDraft | null,
   existingEventId?: string
 ) {
-  const event_id = existingEventId || crypto.randomUUID()
+  const event_id = existingEventId || saafDraft.parentEventId || crypto.randomUUID()
   // Proposed budget is locked to the itemized Detailed Budget grand total so the
   // summary figure and the line-item sum can never disagree.
   const grandTotal = (saafDraft.budgetItems || []).reduce(
@@ -280,8 +296,14 @@ export function buildSaafApiPayload(
   return {
     event_id,
     submission_type: "saaf",
+    ...(saafDraft.parentSubmissionId
+      ? { parent_submission_id: saafDraft.parentSubmissionId }
+      : {}),
     collaboration: {
       dependent_organization_ids: saafDraft.dependentOrgs || [],
+      wait_for_collaborator_signatories:
+        saafDraft.waitForCollaboratorSignatories ?? true,
+      require_separate_proposal: saafDraft.requireSeparateProposal ?? false,
     },
     activity_classification: {
       activity_type: saafDraft.activityType || "extra-curricular",
@@ -413,6 +435,12 @@ export interface DashboardSubmissionRow {
   role?: "proponent" | "dependent"
   /** True when this submission involves collaborating organizations. */
   is_collaboration: boolean
+  /** True when collaborating orgs may/must file their own linked proposal under the same event. */
+  allows_separate_proposal?: boolean
+  /** True when this submission is a collaborating org's separate child proposal. */
+  is_separate_collab_proposal?: boolean
+  /** Per-collaborator compliance & credit status (when applicable). */
+  collaborator_statuses?: ApiCollaboratorStatus[]
 }
 
 export interface TrackerAssignee {
@@ -746,6 +774,11 @@ export function apiSubmissionToDashboardRow(
     role: submission.role ?? "proponent",
     is_collaboration:
       (submission.collaboration?.dependent_organization_ids?.length ?? 0) > 0,
+    allows_separate_proposal:
+      Boolean(submission.collaboration?.require_separate_proposal) ||
+      submission.collaboration?.wait_for_collaborator_signatories === false,
+    is_separate_collab_proposal: Boolean(submission.is_separate_collab_proposal),
+    collaborator_statuses: submission.collaborator_statuses,
   }
 }
 
@@ -1221,6 +1254,11 @@ export function apiSubmissionToDrafts(submission: ApiSubmission): {
       proponents: proponents.length > 0 ? proponents : [createEmptyProponent("1")],
       budgetItems,
       dependentOrgs: submission.collaboration?.dependent_organization_ids || [],
+      waitForCollaboratorSignatories:
+        submission.collaboration?.wait_for_collaborator_signatories ?? true,
+      requireSeparateProposal:
+        submission.collaboration?.require_separate_proposal ?? false,
+      parentSubmissionId: submission.parent_submission_id ?? undefined,
     },
     reservation,
     hasReservation: Boolean(submission.venue_reservation?.has_reservation),

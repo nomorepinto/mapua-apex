@@ -55,6 +55,17 @@ export function SaafPeopleStep() {
         value={draft.dependentOrgs}
         onChange={(ids) => actions.updateField("dependentOrgs", ids)}
         useAdminCatalog={state.mode === "osaar"}
+        waitForCollaboratorSignatories={
+          draft.waitForCollaboratorSignatories ?? true
+        }
+        requireSeparateProposal={draft.requireSeparateProposal ?? false}
+        onWaitForSignatoriesChange={(wait) =>
+          actions.updateField("waitForCollaboratorSignatories", wait)
+        }
+        onRequireSeparateProposalChange={(required) =>
+          actions.updateField("requireSeparateProposal", required)
+        }
+        isSeparateChild={Boolean(draft.parentEventId && draft.parentSubmissionId)}
       />
     </SaafStepPanel>
   )

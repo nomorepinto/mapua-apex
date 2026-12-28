@@ -48,7 +48,7 @@ final class WritePostEval
             abort(422, 'The post-evaluation window is closed for this event.');
         }
 
-        if ($this->hasActivePostEval($eventId)) {
+        if ($this->hasActivePostEval($eventId, $organizationId)) {
             abort(409, 'A post-evaluation has already been filed for this event.');
         }
 
@@ -78,11 +78,14 @@ final class WritePostEval
     }
 
     /**
-     * True when the event already has a submitted/approved post-eval. A denied
-     * filing does not block re-submission.
+     * True when the organization already has a submitted/approved post-eval for
+     * this event. Scoped per organization so collaborating orgs submitting
+     * separate proposals under the same event may each file their own post-eval.
+     * A denied filing does not block re-submission.
      */
-    private function hasActivePostEval(string $eventId): bool
+    private function hasActivePostEval(string $eventId, string $organizationId): bool
     {
+        $orgKey = DynamoKeys::organization($organizationId);
         $existing = $this->items->query([
             'KeyConditionExpression' => 'PK = :pk AND begins_with(SK, :sk)',
             'ExpressionAttributeValues' => [
@@ -92,6 +95,13 @@ final class WritePostEval
         ]);
 
         foreach ($existing as $postEval) {
+            $owner = DynamoKeys::strip($postEval['GSI1PK'] ?? null, 'ORGANIZATION#')
+                ?? (is_string($postEval['organization_id'] ?? null) ? $postEval['organization_id'] : null);
+
+            if ($owner !== $organizationId && ($postEval['GSI1PK'] ?? null) !== $orgKey) {
+                continue;
+            }
+
             if (in_array($postEval['status'] ?? null, ['submitted', 'approved'], true)) {
                 return true;
             }

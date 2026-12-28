@@ -79,6 +79,15 @@ final class SignatorySequenceResolver
      */
     public function signatoryIdsForCollaboration(string $proponentOrgId, array $dependentOrgIds, array $submission): array
     {
+        $proponentOrg = $this->organizations->get($proponentOrgId) ?? [];
+        $waitForCollaborators = (bool) data_get($submission, 'collaboration.wait_for_collaborator_signatories', true);
+
+        // Higher-council proponents may opt not to wait for collaborating orgs'
+        // signatories; the higher council still completes its own chain.
+        if (($proponentOrg['is_higher_council'] ?? false) === true && ! $waitForCollaborators) {
+            $dependentOrgIds = [];
+        }
+
         $organizationIds = array_values(array_unique(array_filter(
             array_merge([$proponentOrgId], $dependentOrgIds),
             static fn ($id): bool => is_string($id) && $id !== '',

@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectItem,
@@ -28,16 +29,28 @@ const NO_COLLABORATION = "__no_collaboration__"
 /**
  * Multi-select dropdown of dependent organizations for a collaborative
  * submission. The proponent (current) organization is excluded; the default is
- * no collaboration.
+ * no collaboration. Higher-council proponents with selected collaborators also
+ * see controls for waiting on collaborator signatories and requiring separate
+ * proposals (plus post-eval) under the same event.
  */
 export function CollaboratorsSection({
   value,
   onChange,
   useAdminCatalog = false,
+  waitForCollaboratorSignatories = true,
+  requireSeparateProposal = false,
+  onWaitForSignatoriesChange,
+  onRequireSeparateProposalChange,
+  isSeparateChild = false,
 }: {
   value: string[]
   onChange: (ids: string[]) => void
   useAdminCatalog?: boolean
+  waitForCollaboratorSignatories?: boolean
+  requireSeparateProposal?: boolean
+  onWaitForSignatoriesChange?: (wait: boolean) => void
+  onRequireSeparateProposalChange?: (required: boolean) => void
+  isSeparateChild?: boolean
 }) {
   const adminOrgsQuery = useOrganizationsQuery({ enabled: useAdminCatalog })
   const studentOrgsQuery = useAvailableOrganizationsQuery({ enabled: !useAdminCatalog })
@@ -48,6 +61,16 @@ export function CollaboratorsSection({
   const currentOrgId = useAdminCatalog
     ? osaarOrgId
     : currentOrgQuery.data?.organization_id
+
+  const isHigherCouncil = useMemo(() => {
+    if (useAdminCatalog) {
+      const target = (adminOrgsQuery.data ?? []).find(
+        (org) => org.organization_id === osaarOrgId
+      )
+      return Boolean(target?.is_higher_council)
+    }
+    return Boolean(currentOrgQuery.data?.is_higher_council)
+  }, [useAdminCatalog, adminOrgsQuery.data, osaarOrgId, currentOrgQuery.data?.is_higher_council])
 
   const options = useMemo(() => {
     const organizations = organizationsQuery.data || []
@@ -91,6 +114,23 @@ export function CollaboratorsSection({
     onChange(next.filter((id) => id !== NO_COLLABORATION))
   }
 
+  if (isSeparateChild) {
+    return (
+      <section className={cn(layout.section, "mt-4")}>
+        <div className="space-y-1">
+          <h3 className="text-base font-bold text-neutral-900">
+            Linked Collaboration Proposal
+          </h3>
+          <p className="text-sm text-neutral-600">
+            This proposal is linked to a higher council collaboration event. It
+            will be routed through your organization&apos;s own signatories under
+            the same event record so your organization can be credited.
+          </p>
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className={cn(layout.section, "mt-4")}>
       <div className="mb-3 space-y-1">
@@ -115,25 +155,75 @@ export function CollaboratorsSection({
           No other organizations are available to collaborate with.
         </p>
       ) : (
-        <Select
-          multiple
-          aria-label="Collaborating organizations"
-          value={selected}
-          onValueChange={(next) => handleValueChange(next as string[])}
-        >
-          <SelectTrigger>
-            <SelectValue>{renderValue}</SelectValue>
-          </SelectTrigger>
-          <SelectPopup alignItemWithTrigger={false}>
-            <SelectItem value={NO_COLLABORATION}>No collaboration</SelectItem>
-            <SelectSeparator />
-            {options.map((org) => (
-              <SelectItem key={org.organization_id} value={org.organization_id}>
-                {org.name || org.organization_id}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+        <div className="space-y-4">
+          <Select
+            multiple
+            aria-label="Collaborating organizations"
+            value={selected}
+            onValueChange={(next) => handleValueChange(next as string[])}
+          >
+            <SelectTrigger>
+              <SelectValue>{renderValue}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup alignItemWithTrigger={false}>
+              <SelectItem value={NO_COLLABORATION}>No collaboration</SelectItem>
+              <SelectSeparator />
+              {options.map((org) => (
+                <SelectItem key={org.organization_id} value={org.organization_id}>
+                  {org.name || org.organization_id}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+
+          {isHigherCouncil && value.length > 0 ? (
+            <div className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50/80 p-4">
+              <p className="text-xs font-bold tracking-wide text-neutral-700 uppercase">
+                Higher Council Collaboration Options
+              </p>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <Checkbox
+                  checked={waitForCollaboratorSignatories}
+                  onCheckedChange={(checked) =>
+                    onWaitForSignatoriesChange?.(Boolean(checked))
+                  }
+                  className="mt-0.5"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-semibold text-neutral-900">
+                    Wait for collaborating organizations&apos; signatories before pushing through
+                  </span>
+                  <span className="block text-xs text-neutral-600">
+                    When unchecked, your council still completes its own signatory
+                    chain without waiting. Collaborating organizations that do not
+                    finish their proposal will not be credited for the event.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <Checkbox
+                  checked={requireSeparateProposal}
+                  onCheckedChange={(checked) =>
+                    onRequireSeparateProposalChange?.(Boolean(checked))
+                  }
+                  className="mt-0.5"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-semibold text-neutral-900">
+                    Require separate proposal from collaborating organizations (same event)
+                  </span>
+                  <span className="block text-xs text-neutral-600">
+                    When checked, each collaborating organization must submit its own
+                    event proposal and post-evaluation under this same event to
+                    comply and be credited.
+                  </span>
+                </span>
+              </label>
+            </div>
+          ) : null}
+        </div>
       )}
     </section>
   )

@@ -589,6 +589,8 @@ export function getClearedFieldsForSaafStep(
         proponents: [createEmptyProponent("1")],
         departmentValues: {},
         dependentOrgs: [],
+        waitForCollaboratorSignatories: true,
+        requireSeparateProposal: false,
       }
     case 2:
       return {
@@ -651,4 +653,6 @@ export const DEFAULT_SAAF_DRAFT: SaafDraft = {
   proponents: [createEmptyProponent("1")],
   budgetItems: DEFAULT_BUDGET_ITEMS,
   dependentOrgs: [],
+  waitForCollaboratorSignatories: true,
+  requireSeparateProposal: false,
 }

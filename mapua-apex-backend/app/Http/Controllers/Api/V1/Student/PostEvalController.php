@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1\Student;
 
 use App\Aws\DynamoDb\AggregateEventParticipants;
+use App\Aws\DynamoDb\DynamoKeys;
 use App\Aws\DynamoDb\GetEvent;
 use App\Aws\DynamoDb\GetPostEval;
 use App\Aws\DynamoDb\ListEligiblePostEvalEvents;
 use App\Aws\DynamoDb\ListOrgPostEvals;
+use App\Aws\DynamoDb\ListOrgSubmissions;
 use App\Aws\DynamoDb\WritePostEval;
 use App\Http\CognitoIdentity;
 use App\Http\Controllers\Controller;
@@ -74,9 +76,28 @@ class PostEvalController extends Controller
         Request $request,
         string $event,
         GetEvent $events,
+        ListOrgSubmissions $orgSubmissions,
         AggregateEventParticipants $participants,
     ): JsonResponse {
-        $events->forOrganization($event, CognitoIdentity::organizationId($request));
+        $orgId = CognitoIdentity::organizationId($request);
+        $eventItem = $events->handle($event);
+        $ownsEvent = $eventItem !== null && ($eventItem['GSI1PK'] ?? null) === DynamoKeys::organization($orgId);
+
+        if (! $ownsEvent) {
+            $eventKey = DynamoKeys::event($event);
+            $ownsSubmission = false;
+
+            foreach ($orgSubmissions->handle($orgId) as $submission) {
+                if (($submission['PK'] ?? null) === $eventKey) {
+                    $ownsSubmission = true;
+                    break;
+                }
+            }
+
+            if (! $ownsSubmission) {
+                abort(404);
+            }
+        }
 
         return response()->json([
             'data' => $participants->handle($event),

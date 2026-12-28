@@ -45,7 +45,21 @@ class SubmissionResource extends JsonResource
                     fn ($id): ?string => $this->idAfterPrefix($id, 'ORGANIZATION#'),
                     (array) data_get($item, 'collaboration.dependent_organization_ids', []),
                 ))),
+                'wait_for_collaborator_signatories' => (bool) data_get($item, 'collaboration.wait_for_collaborator_signatories', true),
+                'require_separate_proposal' => (bool) data_get($item, 'collaboration.require_separate_proposal', false),
             ],
+            'parent_submission_id' => $this->when(
+                array_key_exists('parent_submission_id', $item),
+                fn () => $this->idAfterPrefix($item['parent_submission_id'], 'SUBMISSION#'),
+            ),
+            'is_separate_collab_proposal' => $this->when(
+                array_key_exists('is_separate_collab_proposal', $item),
+                fn () => (bool) $item['is_separate_collab_proposal'],
+            ),
+            'collaborator_statuses' => $this->when(
+                array_key_exists('collaborator_statuses', $item),
+                fn () => $item['collaborator_statuses'] ?? [],
+            ),
             'activity_classification' => $item['activity_classification'] ?? null,
             'proponents' => $item['proponents'] ?? [],
             'activity_details' => $item['activity_details'] ?? null,

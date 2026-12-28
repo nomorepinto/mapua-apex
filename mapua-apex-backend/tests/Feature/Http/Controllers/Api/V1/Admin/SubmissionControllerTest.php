@@ -121,7 +121,7 @@ class SubmissionControllerTest extends TestCase
             ->assertJsonPath('data.bypass_reason', 'Urgent university directive');
 
         $submissionId = (string) $response->json('data.submission_id');
-        $stored = $db->getItem('EVENT#e001', 'SUBMISSION#'.$submissionId);
+        $stored = $db->find('EVENT#e001', 'SUBMISSION#'.$submissionId);
         $this->assertSame('SIGNATORY#adv001', $stored['GSI2PK'] ?? null);
     }
 
@@ -151,7 +151,7 @@ class SubmissionControllerTest extends TestCase
             ->assertJsonPath('data.approval_overridden', true);
 
         $submissionId = (string) $response->json('data.submission_id');
-        $stored = $db->getItem('EVENT#e-urgent', 'SUBMISSION#'.$submissionId);
+        $stored = $db->find('EVENT#e-urgent', 'SUBMISSION#'.$submissionId);
         $this->assertArrayNotHasKey('GSI2PK', $stored ?? []);
         $this->assertArrayNotHasKey('GSI2SK', $stored ?? []);
     }

@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog"
 import { ActivityBudgetTable } from "@/components/ui/activity-budget-table"
 import { ActivityReservationDetails } from "@/components/ui/activity-reservation-details"
+import { CollaboratorComplianceCard } from "@/components/students/dashboard/collaborator-compliance-card"
 import { saveActivityAsPdf, saveSubmissionAsPdf } from "@/lib/save-proposal-pdf"
 
 interface SubmissionTrackerModalProps {
@@ -85,6 +86,23 @@ export function SubmissionTrackerModal({
   const canResubmit = detailQuery.data?.status === "returned"
   const isDependent = detailQuery.data?.role === "dependent"
   const isDenied = detailQuery.data?.status === "denied"
+  const callerOrgId = orgQuery.data?.organization_id
+  const requiresOrAllowsSeparate = Boolean(
+    detailQuery.data?.collaboration?.require_separate_proposal ||
+      detailQuery.data?.collaboration?.wait_for_collaborator_signatories === false
+  )
+  const callerCollabStatus = useMemo(() => {
+    if (!isDependent || !callerOrgId) return null
+    return (
+      detailQuery.data?.collaborator_statuses?.find(
+        (entry) => entry.organization_id === callerOrgId
+      ) ?? null
+    )
+  }, [isDependent, callerOrgId, detailQuery.data?.collaborator_statuses])
+  const canStartSeparateProposal =
+    isDependent &&
+    requiresOrAllowsSeparate &&
+    !callerCollabStatus?.submission_id
 
   const returnNotifications = useMemo(() => {
     if (!notificationsQuery.data || notificationsQuery.data.length === 0) return []
@@ -143,6 +161,15 @@ export function SubmissionTrackerModal({
     onClose()
     navigate(
       `/students/submissions/saaf?event=${encodeURIComponent(eventId)}&submission=${encodeURIComponent(submissionId)}`
+    )
+  }
+
+  const handleStartSeparateProposal = () => {
+    if (!eventId || !submissionId) return
+    const title = detailQuery.data?.activity_details?.title_and_nature || ""
+    onClose()
+    navigate(
+      `/students/submissions?parentEvent=${encodeURIComponent(eventId)}&parentSubmission=${encodeURIComponent(submissionId)}&title=${encodeURIComponent(title)}`
     )
   }
 
@@ -514,6 +541,18 @@ export function SubmissionTrackerModal({
                 roomsRequested={activity.roomsRequested}
                 avEquipmentRequested={activity.avEquipmentRequested}
               />
+
+              {detailQuery.data?.collaborator_statuses?.length ? (
+                <CollaboratorComplianceCard
+                  statuses={detailQuery.data.collaborator_statuses}
+                  requireSeparateProposal={
+                    detailQuery.data.collaboration?.require_separate_proposal
+                  }
+                  waitForCollaboratorSignatories={
+                    detailQuery.data.collaboration?.wait_for_collaborator_signatories
+                  }
+                />
+              ) : null}
             </div>
           )}
 
@@ -690,6 +729,15 @@ export function SubmissionTrackerModal({
         </DialogPanel>
 
         <div className="flex shrink-0 justify-end gap-3 rounded-b-2xl border-t border-neutral-200 bg-white px-4 py-4 sm:px-8">
+          {canStartSeparateProposal ? (
+            <Button
+              type="button"
+              onClick={handleStartSeparateProposal}
+              className="bg-[#8B0000] text-white hover:bg-[#700000] font-bold shadow-xs cursor-pointer"
+            >
+              Submit separate proposal
+            </Button>
+          ) : null}
           {canResubmit && !isDependent ? (
             <Button
               type="button"

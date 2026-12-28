@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react"
 import { use } from "react"
-import { useNavigate } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 
 import { DEFAULT_SAAF_DRAFT } from "@/components/submission/constants"
 import { useOrgStore } from "@/stores/org-store"
@@ -61,11 +61,15 @@ export function SubmissionsStartProvider({
   mode?: SubmissionStartMode
 }) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const parentEventId = searchParams.get("parentEvent") || ""
+  const parentSubmissionId = searchParams.get("parentSubmission") || ""
+  const parentTitle = searchParams.get("title") || ""
   const savedName = useOrgStore((state) => state.eventName)
   const savedChoice = useOrgStore((state) => state.reserveFacilities)
   const savedOsaar = useOrgStore((state) => state.osaarSubmission)
 
-  const [eventName, setEventName] = useState(savedName)
+  const [eventName, setEventName] = useState(parentTitle || savedName)
   const [reserveFacilities, setReserveFacilities] = useState<"yes" | "no" | "">(
     savedChoice ?? ""
   )
@@ -169,6 +173,15 @@ export function SubmissionsStartProvider({
           ...DEFAULT_SAAF_DRAFT,
           ...(wasEditing ? {} : (existingDraft ?? {})),
           activityTitle: name,
+          ...(parentEventId && parentSubmissionId
+            ? {
+                parentEventId,
+                parentSubmissionId,
+                dependentOrgs: [],
+                waitForCollaboratorSignatories: true,
+                requireSeparateProposal: false,
+              }
+            : {}),
         }
 
         useOrgStore.getState().setSaafDraft(

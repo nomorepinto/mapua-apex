@@ -9,6 +9,7 @@ final class GetSubmissionAudit
         private ListSubmissionNotifications $notifications,
         private OrganizationRecords $organizations,
         private SignatoryChainResolver $chain,
+        private CollaborationCompliance $compliance,
     ) {}
 
     /**
@@ -28,6 +29,7 @@ final class GetSubmissionAudit
 
         $submission['notifications'] = $this->notifications->handle($submissionId);
         $submission['signatory_chain'] = $this->chain->handle($submission);
+        $submission = $this->compliance->attach($submission);
 
         return $submission;
     }

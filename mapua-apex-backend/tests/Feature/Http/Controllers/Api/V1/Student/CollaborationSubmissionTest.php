@@ -217,4 +217,111 @@ class CollaborationSubmissionTest extends TestCase
             ->assertJsonPath('data.0.organization_id', 'a1b2')
             ->assertJsonPath('data.0.name', 'Proponent');
     }
+
+    public function test_higher_council_can_skip_waiting_for_collaborator_signatories(): void
+    {
+        $db = InMemoryDynamoDb::bind($this);
+        DynamoFixtures::organization($db, 'hc1', 'Higher Council', [
+            ['role' => 'adviser', 'signatory_id' => 'adv-hc'],
+        ], ['is_higher_council' => true]);
+        DynamoFixtures::organization($db, 'dep1', 'Dependent One', [
+            ['role' => 'adviser', 'signatory_id' => 'adv-dep'],
+        ]);
+
+        $payload = SaafPayload::valid();
+        $payload['event_id'] = 'e-hc';
+        $payload['collaboration'] = [
+            'dependent_organization_ids' => ['dep1'],
+            'wait_for_collaborator_signatories' => false,
+            'require_separate_proposal' => false,
+        ];
+
+        $response = $this->withStudentAuth(['custom:organization_id' => 'hc1'])
+            ->postJson('/api/v1/students/submissions', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.collaboration.wait_for_collaborator_signatories', false)
+            ->assertJsonPath('data.collaboration.require_separate_proposal', false)
+            ->assertJsonPath('data.signatory_sequence', ['adv-hc', 'osaar001']);
+
+        $masterSubId = (string) $response->json('data.submission_id');
+
+        // Dependent is not credited until it completes its own proposal.
+        $this->withStudentAuth(['custom:organization_id' => 'hc1'])
+            ->getJson('/api/v1/students/events/e-hc/submissions/'.$masterSubId)
+            ->assertOk()
+            ->assertJsonPath('data.collaborator_statuses.0.organization_id', 'dep1')
+            ->assertJsonPath('data.collaborator_statuses.0.proposal_status', 'not_submitted')
+            ->assertJsonPath('data.collaborator_statuses.0.credited', false);
+    }
+
+    public function test_separate_proposal_under_same_event_tracks_proposal_and_posteval_credit(): void
+    {
+        $db = InMemoryDynamoDb::bind($this);
+        DynamoFixtures::organization($db, 'hc1', 'Higher Council', [
+            ['role' => 'adviser', 'signatory_id' => 'adv-hc'],
+        ], ['is_higher_council' => true]);
+        DynamoFixtures::organization($db, 'dep1', 'Dependent One', [
+            ['role' => 'adviser', 'signatory_id' => 'adv-dep'],
+        ]);
+        DynamoFixtures::event($db, org: 'hc1', eventId: 'e-shared');
+        DynamoFixtures::submission($db, [
+            'PK' => 'EVENT#e-shared',
+            'SK' => 'SUBMISSION#s-master',
+            'GSI1PK' => 'ORGANIZATION#hc1',
+            'GSI1SK' => 'SUBMISSION#s-master',
+            'status' => 'approved',
+            'collaboration' => [
+                'dependent_organization_ids' => ['ORGANIZATION#dep1'],
+                'wait_for_collaborator_signatories' => false,
+                'require_separate_proposal' => true,
+            ],
+        ]);
+
+        // Dependent files its own proposal under the same event_id.
+        $childPayload = SaafPayload::valid();
+        $childPayload['event_id'] = 'e-shared';
+        $childPayload['parent_submission_id'] = 's-master';
+
+        $childResponse = $this->withStudentAuth(['custom:organization_id' => 'dep1'])
+            ->postJson('/api/v1/students/submissions', $childPayload)
+            ->assertCreated()
+            ->assertJsonPath('data.event_id', 'e-shared')
+            ->assertJsonPath('data.parent_submission_id', 's-master')
+            ->assertJsonPath('data.is_separate_collab_proposal', true)
+            ->assertJsonPath('data.signatory_sequence', ['adv-dep', 'osaar001']);
+
+        $childSubId = (string) $childResponse->json('data.submission_id');
+
+        // Proposal is still pending -> not credited yet.
+        $this->withStudentAuth(['custom:organization_id' => 'hc1'])
+            ->getJson('/api/v1/students/events/e-shared/submissions/s-master')
+            ->assertOk()
+            ->assertJsonPath('data.collaborator_statuses.0.proposal_status', 'pending')
+            ->assertJsonPath('data.collaborator_statuses.0.posteval_status', 'not_submitted')
+            ->assertJsonPath('data.collaborator_statuses.0.credited', false);
+
+        // Once child proposal is approved AND its post-eval is approved -> credited.
+        $child = $db->find('EVENT#e-shared', 'SUBMISSION#'.$childSubId);
+        $child['status'] = 'approved';
+        $db->seed($child);
+        $db->seed([
+            'PK' => 'EVENT#e-shared',
+            'SK' => 'POSTEVAL#pe-dep',
+            'entity_type' => 'posteval',
+            'GSI1PK' => 'ORGANIZATION#dep1',
+            'GSI1SK' => 'POSTEVAL#pe-dep',
+            'organization_id' => 'dep1',
+            'event_id' => 'e-shared',
+            'submission_id' => $childSubId,
+            'status' => 'approved',
+            'submitted_at' => '2026-10-06T09:00:00Z',
+        ]);
+
+        $this->withStudentAuth(['custom:organization_id' => 'hc1'])
+            ->getJson('/api/v1/students/events/e-shared/submissions/s-master')
+            ->assertOk()
+            ->assertJsonPath('data.collaborator_statuses.0.proposal_completed', true)
+            ->assertJsonPath('data.collaborator_statuses.0.posteval_completed', true)
+            ->assertJsonPath('data.collaborator_statuses.0.credited', true);
+    }
 }
