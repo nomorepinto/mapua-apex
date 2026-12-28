@@ -8,26 +8,28 @@ import { RESERVATION_KEYS } from "@/hooks/reservation-keys"
 /**
  * Fetch all campuses for the osaar /campus admin page.
  */
-export function useAdminCampusesQuery() {
+export function useAdminCampusesQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: RESERVATION_KEYS.adminCampuses,
     queryFn: async () => {
       const res = await apiClient.get<{ data: ApiCampus[] }>("/admins/campuses")
       return res.data || []
     },
+    enabled: options?.enabled ?? true,
   })
 }
 
 /**
  * Fetch all campuses for the SAAF reservation step (read-only venue list).
  */
-export function useStudentCampusesQuery() {
+export function useStudentCampusesQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: RESERVATION_KEYS.studentCampuses,
     queryFn: async () => {
       const res = await apiClient.get<{ data: ApiCampus[] }>("/students/campuses")
       return res.data || []
     },
+    enabled: options?.enabled ?? true,
   })
 }
 

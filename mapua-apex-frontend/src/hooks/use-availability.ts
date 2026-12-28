@@ -26,7 +26,8 @@ function availabilityParams(window?: AvailabilityWindow) {
 export function useAdminAvailabilityQuery(
   campusId?: string | null,
   reservableId?: string | null,
-  window?: AvailabilityWindow
+  window?: AvailabilityWindow,
+  options?: { enabled?: boolean }
 ) {
   return useQuery({
     queryKey: RESERVATION_KEYS.adminAvailability(
@@ -42,7 +43,7 @@ export function useAdminAvailabilityQuery(
       )
       return res.data
     },
-    enabled: Boolean(campusId && reservableId),
+    enabled: Boolean(campusId && reservableId) && (options?.enabled ?? true),
   })
 }
 
@@ -52,7 +53,8 @@ export function useAdminAvailabilityQuery(
 export function useStudentAvailabilityQuery(
   campusId?: string | null,
   reservableId?: string | null,
-  window?: AvailabilityWindow
+  window?: AvailabilityWindow,
+  options?: { enabled?: boolean }
 ) {
   return useQuery({
     queryKey: RESERVATION_KEYS.studentAvailability(
@@ -68,6 +70,6 @@ export function useStudentAvailabilityQuery(
       )
       return res.data
     },
-    enabled: Boolean(campusId && reservableId),
+    enabled: Boolean(campusId && reservableId) && (options?.enabled ?? true),
   })
 }

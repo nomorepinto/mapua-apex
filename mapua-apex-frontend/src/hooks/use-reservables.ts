@@ -15,21 +15,27 @@ function reservablesPath(campusId: string): string {
 /**
  * Fetch a campus's reservables for the cdm /reservables page.
  */
-export function useAdminReservablesQuery(campusId?: string | null) {
+export function useAdminReservablesQuery(
+  campusId?: string | null,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: RESERVATION_KEYS.adminReservables(campusId ?? ""),
     queryFn: async () => {
       const res = await apiClient.get<{ data: ApiReservable[] }>(reservablesPath(campusId!))
       return res.data || []
     },
-    enabled: Boolean(campusId),
+    enabled: Boolean(campusId) && (options?.enabled ?? true),
   })
 }
 
 /**
  * Fetch a campus's reservables for the SAAF reservation step (read-only).
  */
-export function useStudentReservablesQuery(campusId?: string | null) {
+export function useStudentReservablesQuery(
+  campusId?: string | null,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: RESERVATION_KEYS.studentReservables(campusId ?? ""),
     queryFn: async () => {
@@ -38,7 +44,7 @@ export function useStudentReservablesQuery(campusId?: string | null) {
       )
       return res.data || []
     },
-    enabled: Boolean(campusId),
+    enabled: Boolean(campusId) && (options?.enabled ?? true),
   })
 }
 

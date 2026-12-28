@@ -45,6 +45,10 @@ export function minEventDateKey(): string {
   return getDateKey(minEventDate())
 }
 
+export function todayDateKey(): string {
+  return getDateKey(startOfLocalDay())
+}
+
 export function formatDisplayDate(
   date: Date,
   style: "short" | "long" = "short"

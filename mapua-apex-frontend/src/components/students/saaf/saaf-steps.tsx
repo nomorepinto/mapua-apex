@@ -54,6 +54,7 @@ export function SaafPeopleStep() {
       <CollaboratorsSection
         value={draft.dependentOrgs}
         onChange={(ids) => actions.updateField("dependentOrgs", ids)}
+        useAdminCatalog={state.mode === "osaar"}
       />
     </SaafStepPanel>
   )
@@ -82,6 +83,8 @@ export function SaafActivityStep() {
         values={state.draft}
         onChange={actions.updateField}
         includeReservation={state.includeReservation}
+        bypassLeadTime={state.bypassLeadTime}
+        useAdminCatalog={state.mode === "osaar"}
       />
     </SaafStepPanel>
   )

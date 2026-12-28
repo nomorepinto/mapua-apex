@@ -9,10 +9,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { layout } from "@/config"
+import { useOrganizationsQuery } from "@/hooks/use-admin"
 import {
   useAvailableOrganizationsQuery,
   useCurrentOrganizationQuery,
 } from "@/hooks/use-submissions"
+import { useOrgStore } from "@/stores/org-store"
 import { cn } from "@/lib/utils"
 
 /**
@@ -31,14 +33,21 @@ const NO_COLLABORATION = "__no_collaboration__"
 export function CollaboratorsSection({
   value,
   onChange,
+  useAdminCatalog = false,
 }: {
   value: string[]
   onChange: (ids: string[]) => void
+  useAdminCatalog?: boolean
 }) {
-  const organizationsQuery = useAvailableOrganizationsQuery()
-  const currentOrgQuery = useCurrentOrganizationQuery()
+  const adminOrgsQuery = useOrganizationsQuery({ enabled: useAdminCatalog })
+  const studentOrgsQuery = useAvailableOrganizationsQuery({ enabled: !useAdminCatalog })
+  const currentOrgQuery = useCurrentOrganizationQuery({ enabled: !useAdminCatalog })
+  const osaarOrgId = useOrgStore((state) => state.osaarSubmission?.organizationId)
 
-  const currentOrgId = currentOrgQuery.data?.organization_id
+  const organizationsQuery = useAdminCatalog ? adminOrgsQuery : studentOrgsQuery
+  const currentOrgId = useAdminCatalog
+    ? osaarOrgId
+    : currentOrgQuery.data?.organization_id
 
   const options = useMemo(() => {
     const organizations = organizationsQuery.data || []

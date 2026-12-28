@@ -44,7 +44,10 @@ export function SaafForm({ children }: { children: ReactNode }) {
 
   // Inline errors surface per field once the user has left it with an invalid
   // value; a failed Continue/Submit (`showErrors`) still reveals every warning.
-  const allWarnings = saafFieldWarnings(state.draft)
+  const allWarnings = saafFieldWarnings(
+    state.draft,
+    state.bypassLeadTime ? { bypassLeadTime: true } : undefined
+  )
   const warnings = state.showErrors
     ? allWarnings
     : Object.fromEntries(

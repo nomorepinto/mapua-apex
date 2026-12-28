@@ -99,12 +99,14 @@ Layout: `OrgAdviserLayout` (`src/routes/layouts/org-adviser-layout.tsx`). Sideba
 
 ## OSAAR routes (`/osaar`)
 
-Layout: `OsaarLayout` (`src/routes/layouts/osaar-layout.tsx`). Sidebar: Dashboard, Setup, Review, Activity Log.
+Layout: `OsaarLayout` (`src/routes/layouts/osaar-layout.tsx`). Sidebar: Dashboard, New proposal, Setup, Review, Post-evals, Activity Log.
 
 | Path | Component | Source file | Notes |
 | :---- | :---- | :---- | :---- |
 | `/osaar` | redirect | — | → `dashboard` |
 | `/osaar/dashboard` | `AdminOsaPanel` | `src/routes/osaar/dashboard.tsx` | OSAAR home: calendar, submissions queue, announcements. |
+| `/osaar/submissions` | `OsaarSubmissionsStart` | `src/routes/osaar/submissions.tsx` | Index of the OSAAR `submissions` branch (`PassThroughLayout`). Picks org, event name, facility reservation, approval routing (normal sequence or override auto-approve), and optional bypass reason. |
+| `/osaar/submissions/saaf` | `OsaarSubmission` + `action` | `src/routes/osaar/saaf.tsx`, `saaf.action.ts` | Reused SAAF wizard in `osaar` mode (10-day lead-time rule bypassed; uses `/admins/*` catalogs and POSTs `/admins/submissions`). |
 | `/osaar/setup` | `OsaarSetupLayout` | `src/routes/osaar/setup.tsx` | Shell with a segmented tab bar over the three master-data sub-pages. |
 | `/osaar/setup/organizations` | `AdminOrganizationsPage` | `src/routes/osaar/organizations.tsx` | Manage orgs + their adviser/dean desks. |
 | `/osaar/setup/signatories` | `AdminSignatoriesPage` | `src/routes/osaar/signatories.tsx` | Manage signatory people. |

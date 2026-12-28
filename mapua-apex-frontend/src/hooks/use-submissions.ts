@@ -114,13 +114,14 @@ export function useOrgReviewNoticesQuery(
 /**
  * Fetch the logged-in student's organization (JWT custom:organization_id).
  */
-export function useCurrentOrganizationQuery() {
+export function useCurrentOrganizationQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: SUBMISSION_KEYS.organization,
     queryFn: async () => {
       const res = await apiClient.get<{ data: ApiOrganization }>("/students/organization")
       return res.data
     },
+    enabled: options?.enabled ?? true,
   })
 }
 

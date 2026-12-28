@@ -90,6 +90,13 @@ export function getSignatorySequence(submission: Submission): string[] {
   return ['Adviser', 'Dean', 'OSAAR'];
 }
 
+export interface OsaarSubmissionConfig {
+  organizationId: string;
+  organizationName: string;
+  overrideApproval: boolean;
+  bypassReason: string;
+}
+
 interface OrgState {
   // Activity Feed
   activities: ActivityLog[];
@@ -150,6 +157,11 @@ interface OrgState {
   editingSubmissionId: string | null;
   setEditingSubmission: (eventId: string, submissionId: string) => void;
   clearEditingSubmission: () => void;
+
+  // OSAAR bypass submission context
+  osaarSubmission: OsaarSubmissionConfig | null;
+  setOsaarSubmission: (config: OsaarSubmissionConfig) => void;
+  clearOsaarSubmission: () => void;
 }
 
 export const useOrgStore = create<OrgState>()(
@@ -442,6 +454,10 @@ export const useOrgStore = create<OrgState>()(
     set({ editingEventId: eventId, editingSubmissionId: submissionId }),
   clearEditingSubmission: () =>
     set({ editingEventId: null, editingSubmissionId: null }),
+
+  osaarSubmission: null,
+  setOsaarSubmission: (config) => set({ osaarSubmission: config }),
+  clearOsaarSubmission: () => set({ osaarSubmission: null }),
 }),
     {
       name: "apex_org_wizard_v1",
@@ -455,6 +471,7 @@ export const useOrgStore = create<OrgState>()(
         postEvalDraft: state.postEvalDraft,
         editingEventId: state.editingEventId,
         editingSubmissionId: state.editingSubmissionId,
+        osaarSubmission: state.osaarSubmission,
       }),
     }
   )

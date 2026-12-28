@@ -279,6 +279,33 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: "submissions",
+        Component: PassThroughLayout,
+        children: [
+          {
+            index: true,
+            HydrateFallback: RouteFallback,
+            lazy: async () => {
+              const { OsaarSubmissionsStart } = await import(
+                "@/routes/osaar/submissions"
+              )
+              return { Component: OsaarSubmissionsStart }
+            },
+          },
+          {
+            path: "saaf",
+            HydrateFallback: RouteFallback,
+            lazy: async () => {
+              const [{ OsaarSubmission }, { action }] = await Promise.all([
+                import("@/routes/osaar/saaf"),
+                import("@/routes/osaar/saaf.action"),
+              ])
+              return { Component: OsaarSubmission, action }
+            },
+          },
+        ],
+      },
+      {
         path: "setup",
         Component: OsaarSetupLayout,
         children: [

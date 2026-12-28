@@ -52,6 +52,22 @@ class SubmissionResource extends JsonResource
             'institutional_alignment' => $item['institutional_alignment'] ?? null,
             'detailed_budget_proposal' => $item['detailed_budget_proposal'] ?? null,
             'venue_reservation' => $item['venue_reservation'] ?? null,
+            'created_by_osaar' => $this->when(
+                array_key_exists('created_by_osaar', $item),
+                fn () => (bool) $item['created_by_osaar'],
+            ),
+            'lead_time_bypassed' => $this->when(
+                array_key_exists('lead_time_bypassed', $item),
+                fn () => (bool) $item['lead_time_bypassed'],
+            ),
+            'approval_overridden' => $this->when(
+                array_key_exists('approval_overridden', $item),
+                fn () => (bool) $item['approval_overridden'],
+            ),
+            'bypass_reason' => $this->when(
+                array_key_exists('bypass_reason', $item),
+                fn () => $this->stringAttribute($item['bypass_reason']),
+            ),
         ];
     }
 

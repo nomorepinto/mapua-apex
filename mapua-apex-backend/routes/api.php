@@ -142,6 +142,9 @@ Route::middleware(['cognito.jwt:admin', 'throttle:admin', 'activity.log'])
         });
 
         Route::get('submissions', [AdminSubmissionController::class, 'index'])->name('submissions.index');
+        Route::post('submissions', [AdminSubmissionController::class, 'store'])
+            ->middleware('throttle:admin-write')
+            ->name('submissions.store');
         Route::get('events/{event}/submissions/{submission}', [AdminSubmissionController::class, 'show'])
             ->name('submissions.show');
         // Post-evaluation review desk (OSAAR): cross-org queue; approve finishes the

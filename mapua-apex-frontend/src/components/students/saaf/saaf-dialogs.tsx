@@ -2,9 +2,14 @@ import { ConfirmClearModal } from "@/components/forms/confirm-clear-modal"
 import { ConfirmSubmitModal } from "@/components/forms/confirm-submit-modal"
 import { SuccessModal } from "@/components/forms/success-modal"
 import { useSaafFormContext } from "@/components/students/saaf/saaf-context"
+import { useOrgStore } from "@/stores/org-store"
 
 export function SaafDialogs() {
   const { state, actions } = useSaafFormContext()
+  const overrideApproval = useOrgStore(
+    (s) => s.osaarSubmission?.overrideApproval ?? false
+  )
+  const isOsaarOverride = state.mode === "osaar" && overrideApproval
 
   return (
     <>
@@ -18,7 +23,11 @@ export function SaafDialogs() {
 
       <ConfirmSubmitModal
         open={state.showConfirmModal}
-        description="This action will submit your student activity form with the data you have inputted."
+        description={
+          isOsaarOverride
+            ? "This action will create and immediately approve this activity (overriding the signatory review sequence)."
+            : "This action will submit your student activity form with the data you have inputted."
+        }
         isSubmitting={state.isSubmitting}
         onClose={actions.closeConfirm}
         onConfirm={actions.confirmProceed}
@@ -26,7 +35,11 @@ export function SaafDialogs() {
 
       <SuccessModal
         open={state.showSuccessModal}
-        title="Activity Application Submitted!"
+        title={
+          isOsaarOverride
+            ? "Activity Created & Approved!"
+            : "Activity Application Submitted!"
+        }
         actionLabel="Back to Dashboard"
         onAction={actions.dismissSuccess}
       />

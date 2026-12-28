@@ -7,8 +7,12 @@ final class SaafSubmissionRules
     /**
      * @return array<string, list<string>>
      */
-    public static function fields(bool $requireEventId = false): array
+    public static function fields(bool $requireEventId = false, bool $bypassLeadTime = false): array
     {
+        $minEventDate = $bypassLeadTime
+            ? now()->toDateString()
+            : now()->addDays(10)->toDateString();
+
         $rules = [
             'submission_type' => ['required', 'string', 'max:50'],
             'activity_classification' => ['required', 'array'],
@@ -39,7 +43,7 @@ final class SaafSubmissionRules
             'activity_details.description' => ['required', 'string'],
             'activity_details.objectives' => ['required', 'string'],
             'activity_details.venue' => ['required', 'string', 'max:255'],
-            'activity_details.date_of_event' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now()->addDays(10)->toDateString()],
+            'activity_details.date_of_event' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$minEventDate],
             'activity_details.end_date_of_event' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:activity_details.date_of_event'],
             'activity_details.day_of_event' => ['nullable', 'string', 'max:32'],
             'activity_details.time_of_event' => ['required', 'string', 'max:32'],
@@ -87,10 +91,12 @@ final class SaafSubmissionRules
     /**
      * @return array<string, string>
      */
-    public static function messages(): array
+    public static function messages(bool $bypassLeadTime = false): array
     {
         return [
-            'activity_details.date_of_event.after_or_equal' => 'The date of event must be at least 10 days from today.',
+            'activity_details.date_of_event.after_or_equal' => $bypassLeadTime
+                ? 'The date of event cannot be in the past.'
+                : 'The date of event must be at least 10 days from today.',
             'activity_details.date_of_event.date_format' => 'The date of event must be a valid date (YYYY-MM-DD).',
             'activity_details.end_date_of_event.after_or_equal' => 'The end date of event must be on or after the start date.',
             'activity_details.end_date_of_event.date_format' => 'The end date of event must be a valid date (YYYY-MM-DD).',

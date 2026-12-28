@@ -1,4 +1,4 @@
-import { ClipboardCheckIcon, ClipboardListIcon, FileCheck2Icon, HomeIcon, Settings2Icon } from "lucide-react"
+import { ClipboardCheckIcon, ClipboardListIcon, FileCheck2Icon, FilePlus2Icon, HomeIcon, Settings2Icon } from "lucide-react"
 import { Outlet } from "react-router"
 
 import { AuthGuard } from "@/components/auth/AuthGuard"
@@ -11,6 +11,11 @@ const OSAAR_NAV = [
     to: "/osaar/dashboard",
     icon: HomeIcon,
     end: true,
+  },
+  {
+    label: "New proposal",
+    to: "/osaar/submissions",
+    icon: FilePlus2Icon,
   },
   {
     label: "Setup",

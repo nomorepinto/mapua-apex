@@ -21,9 +21,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useStudentAvailabilityQuery } from "@/hooks/use-availability"
-import { useStudentCampusesQuery } from "@/hooks/use-campuses"
-import { useStudentReservablesQuery } from "@/hooks/use-reservables"
+import {
+  useAdminAvailabilityQuery,
+  useStudentAvailabilityQuery,
+} from "@/hooks/use-availability"
+import {
+  useAdminCampusesQuery,
+  useStudentCampusesQuery,
+} from "@/hooks/use-campuses"
+import {
+  useAdminReservablesQuery,
+  useStudentReservablesQuery,
+} from "@/hooks/use-reservables"
 import { blockNonIntegerKeys, sanitizeIntegerInput } from "@/lib/numeric-input"
 import {
   addDays,
@@ -32,6 +41,8 @@ import {
   minEventDate,
   minEventDateKey,
   parseDateKey,
+  startOfLocalDay,
+  todayDateKey,
 } from "@/lib/date-key"
 import { slotLabel } from "@/lib/schedule-slots"
 import { capacityRangeLabel, withinCapacity } from "@/lib/reservable-capacity"
@@ -56,7 +67,10 @@ export function ReservationFields() {
   const { state: saafState, actions: saafActions } = useSaafFormContext()
   const { draft: saafDraft } = saafState
 
-  const campusesQuery = useStudentCampusesQuery()
+  const isOsaar = saafState.mode === "osaar"
+  const adminCampusesQuery = useAdminCampusesQuery({ enabled: isOsaar })
+  const studentCampusesQuery = useStudentCampusesQuery({ enabled: !isOsaar })
+  const campusesQuery = isOsaar ? adminCampusesQuery : studentCampusesQuery
   const campuses = campusesQuery.data ?? []
   const selectedCampus = campuses.find((c) => c.campus_id === campusId) ?? null
 
@@ -145,6 +159,7 @@ export function ReservationFields() {
         campusName={selectedCampus?.name ?? ""}
         onToggle={actions.handleTogglePick}
         picks={picks}
+        useAdminCatalog={isOsaar}
       />
 
       {picks.length > 0 ? (
@@ -158,6 +173,8 @@ export function ReservationFields() {
               onToggleSlot={actions.handleToggleSlot}
               onUpdateRemarks={actions.handleUpdateRemarks}
               pick={pick}
+              bypassLeadTime={saafState.bypassLeadTime}
+              useAdminCatalog={isOsaar}
             />
           ))}
         </div>
@@ -195,13 +212,23 @@ function ReservablePicker({
   campusName,
   picks,
   onToggle,
+  useAdminCatalog = false,
 }: {
   campusId: string
   campusName: string
   picks: ReservationPick[]
   onToggle: (reservable: ApiReservable) => void
+  useAdminCatalog?: boolean
 }) {
-  const reservablesQuery = useStudentReservablesQuery(campusId || null)
+  const adminReservablesQuery = useAdminReservablesQuery(campusId || null, {
+    enabled: useAdminCatalog,
+  })
+  const studentReservablesQuery = useStudentReservablesQuery(campusId || null, {
+    enabled: !useAdminCatalog,
+  })
+  const reservablesQuery = useAdminCatalog
+    ? adminReservablesQuery
+    : studentReservablesQuery
   const reservables = reservablesQuery.data ?? []
   const pickedIds = useMemo(
     () => new Set(picks.map((pick) => pick.reservable_id)),
@@ -317,6 +344,8 @@ function PickCard({
   onToggleSlot,
   onUpdateRemarks,
   onRemove,
+  bypassLeadTime = false,
+  useAdminCatalog = false,
 }: {
   pick: ReservationPick
   campusId: string
@@ -324,20 +353,40 @@ function PickCard({
   onToggleSlot: (pickId: string, date: string, slot: number) => void
   onUpdateRemarks: (pickId: string, remarks: string) => void
   onRemove: (pickId: string) => void
+  bypassLeadTime?: boolean
+  useAdminCatalog?: boolean
 }) {
-  const [date, setDate] = useState<string>(() => minEventDateKey())
+  const earliestDate = useMemo(
+    () => (bypassLeadTime ? startOfLocalDay() : minEventDate()),
+    [bypassLeadTime]
+  )
+  const [date, setDate] = useState<string>(() =>
+    bypassLeadTime ? todayDateKey() : minEventDateKey()
+  )
 
   // Reserve from the earliest allowed event date through ~6 months out.
   const window = useMemo(() => {
-    const start = minEventDate()
-    return { start: getDateKey(start), end: getDateKey(addDays(start, 180)) }
-  }, [])
+    return {
+      start: getDateKey(earliestDate),
+      end: getDateKey(addDays(earliestDate, 180)),
+    }
+  }, [earliestDate])
 
-  const availabilityQuery = useStudentAvailabilityQuery(
+  const adminAvailabilityQuery = useAdminAvailabilityQuery(
     campusId || null,
     pick.reservable_id,
-    window
+    window,
+    { enabled: useAdminCatalog }
   )
+  const studentAvailabilityQuery = useStudentAvailabilityQuery(
+    campusId || null,
+    pick.reservable_id,
+    window,
+    { enabled: !useAdminCatalog }
+  )
+  const availabilityQuery = useAdminCatalog
+    ? adminAvailabilityQuery
+    : studentAvailabilityQuery
   const availability = availabilityQuery.data ?? null
 
   const { modifiers, modifiersClassNames } = useMemo(
@@ -401,7 +450,7 @@ function PickCard({
         <div className="space-y-3">
           <DatePicker
             aria-label={`Reservation date for ${pick.name}`}
-            minDate={minEventDate()}
+            minDate={earliestDate}
             onChange={setDate}
             value={date}
             modifiers={modifiers}

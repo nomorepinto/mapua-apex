@@ -28,7 +28,12 @@ import {
 import {
   EVENT_DATE_TOO_SOON_MESSAGE,
   minEventDateKey,
+  todayDateKey,
 } from "@/lib/date-key"
+
+export interface SaafValidationOptions {
+  bypassLeadTime?: boolean
+}
 
 const EMAIL_PATTERN =
   /^[a-zA-Z0-9._%+-]+@(mymail\.mapua\.edu\.ph|mapua\.edu\.ph)$/i
@@ -179,7 +184,10 @@ function proponentWarnings(
   }
 }
 
-export function saafFieldWarnings(draft: SaafDraft): Record<string, string> {
+export function saafFieldWarnings(
+  draft: SaafDraft,
+  options?: SaafValidationOptions
+): Record<string, string> {
   const warnings: Record<string, string> = {}
 
   if (!draft.activityType) warnings.activityType = "Select an activity type."
@@ -224,8 +232,13 @@ export function saafFieldWarnings(draft: SaafDraft): Record<string, string> {
   const endDate = draft.endDateOfEvent || draft.dateOfEvent
   if (isBlank(startDate)) warnings.dateOfEvent = REQUIRED
   if (isBlank(endDate)) warnings.endDateOfEvent = REQUIRED
-  if (!isBlank(startDate) && startDate < minEventDateKey()) {
-    warnings.dateOfEvent = EVENT_DATE_TOO_SOON_MESSAGE
+  if (!isBlank(startDate)) {
+    const minAllowed = options?.bypassLeadTime ? todayDateKey() : minEventDateKey()
+    if (startDate < minAllowed) {
+      warnings.dateOfEvent = options?.bypassLeadTime
+        ? "The date of event cannot be in the past."
+        : EVENT_DATE_TOO_SOON_MESSAGE
+    }
   }
   if (!isBlank(startDate) && !isBlank(endDate) && endDate < startDate) {
     warnings.endDateOfEvent = "End date cannot be earlier than the start date."
@@ -387,9 +400,10 @@ function warningKeyLabel(key: string, proponents: Proponent[]): string {
 function stepWarningEntries(
   step: SaafStepIndex,
   draft: SaafDraft,
-  includeReservation = false
+  includeReservation = false,
+  options?: SaafValidationOptions
 ): Array<[string, string]> {
-  const warnings = saafFieldWarnings(draft)
+  const warnings = saafFieldWarnings(draft, options)
   const map = includeReservation
     ? STEP_PREFIXES_WITH_RESERVATION
     : STEP_PREFIXES_NO_RESERVATION
@@ -409,9 +423,10 @@ function stepWarningEntries(
 export function getSaafStepIssues(
   step: SaafStepIndex,
   draft: SaafDraft,
-  includeReservation = false
+  includeReservation = false,
+  options?: SaafValidationOptions
 ): string[] {
-  return stepWarningEntries(step, draft, includeReservation).map(
+  return stepWarningEntries(step, draft, includeReservation, options).map(
     ([key, message]) => `${warningKeyLabel(key, draft.proponents)}: ${message}`
   )
 }
@@ -420,14 +435,19 @@ export function getSaafStepIssues(
 export function isSaafStepComplete(
   step: SaafStepIndex,
   draft: SaafDraft,
-  includeReservation: boolean = false
+  includeReservation: boolean = false,
+  options?: SaafValidationOptions
 ): boolean {
-  return stepWarningEntries(step, draft, includeReservation).length === 0
+  return stepWarningEntries(step, draft, includeReservation, options).length === 0
 }
 
-export function isSaafDraftComplete(draft: SaafDraft, includeReservation: boolean = false): boolean {
+export function isSaafDraftComplete(
+  draft: SaafDraft,
+  includeReservation: boolean = false,
+  options?: SaafValidationOptions
+): boolean {
   const total = includeReservation ? ([0, 1, 2, 3, 4] as const) : ([0, 1, 2, 3] as const)
-  return total.every((step) => isSaafStepComplete(step, draft, includeReservation))
+  return total.every((step) => isSaafStepComplete(step, draft, includeReservation, options))
 }
 
 const RESERVATION_EMPTY_MESSAGE =
@@ -520,14 +540,15 @@ export function isReservationStepComplete(
 export function firstIncompleteWizardStep(
   draft: SaafDraft,
   includeReservation: boolean,
-  reservationDraft: ReservationDraft
+  reservationDraft: ReservationDraft,
+  options?: SaafValidationOptions
 ): WizardStepIndex | null {
   const steps = includeReservation
     ? ([0, 1, 2, 3, 4] as const)
     : ([0, 1, 2, 3] as const)
 
   for (const step of steps) {
-    if (!isSaafStepComplete(step, draft, includeReservation)) {
+    if (!isSaafStepComplete(step, draft, includeReservation, options)) {
       return step as WizardStepIndex
     }
     // The picks live outside the SAAF draft, so they are checked separately on

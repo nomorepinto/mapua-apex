@@ -23,6 +23,11 @@ export function getPageName(path: string): string {
   if (cleanPath.startsWith("/signatory/submissions/")) return "Review Event Proposal";
   if (cleanPath === "/signatory/profile") return "Signatory Profile";
 
+  // OSAAR routes
+  if (cleanPath === "/osaar/dashboard") return "OSAAR Dashboard";
+  if (cleanPath === "/osaar/submissions") return "OSAAR New Proposal";
+  if (cleanPath === "/osaar/submissions/saaf") return "OSAAR SAAF Proposal";
+
   // Admin routes
   if (cleanPath === "/admin/submissions") return "All Submissions";
   if (cleanPath.startsWith("/admin/submissions/")) return "Admin Submission View";

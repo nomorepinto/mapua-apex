@@ -36,7 +36,14 @@ import {
 import { saveProposalPdf } from "@/lib/save-proposal-pdf"
 import { useOrgStore } from "@/stores/org-store"
 
-export function useSaafForm() {
+export type SaafFormMode = "student" | "osaar"
+
+export function useSaafForm(mode: SaafFormMode = "student") {
+  const isOsaar = mode === "osaar"
+  const validationOptions = useMemo(
+    () => (isOsaar ? { bypassLeadTime: true } : undefined),
+    [isOsaar]
+  )
   const navigation = useNavigation()
   const fetcher = useFetcher<SubmissionActionData>()
   const reserveFacilities = useOrgStore((state) => state.reserveFacilities)
@@ -87,8 +94,11 @@ export function useSaafForm() {
 
   useScrollToTop()
 
-  const currentOrgQuery = useCurrentOrganizationQuery()
-  const organizationName = currentOrgQuery.data?.name || ""
+  const currentOrgQuery = useCurrentOrganizationQuery({ enabled: !isOsaar })
+  const osaarSubmission = useOrgStore((state) => state.osaarSubmission)
+  const organizationName = isOsaar
+    ? osaarSubmission?.organizationName || ""
+    : currentOrgQuery.data?.name || ""
 
   // Ensure submission date is always locked to today's date upon opening
   useEffect(() => {
@@ -137,6 +147,7 @@ export function useSaafForm() {
       useOrgStore.getState().clearReservationDraft()
       useOrgStore.getState().clearSubmissionStart()
       useOrgStore.getState().clearEditingSubmission()
+      useOrgStore.getState().clearOsaarSubmission()
     }
   }, [fetcher.data?.success])
 
@@ -289,7 +300,8 @@ export function useSaafForm() {
       const issues = getSaafStepIssues(
         step as SaafStepIndex,
         draft,
-        includeReservation
+        includeReservation,
+        validationOptions
       )
 
       // The reservation page additionally owns the catalog picks, which live in
@@ -315,7 +327,7 @@ export function useSaafForm() {
       setShowErrors(false)
       return true
     },
-    [draft, includeReservation, revealInvalidFields, setShowErrors]
+    [draft, includeReservation, validationOptions, revealInvalidFields, setShowErrors]
   )
 
   // Validates standard HTML5 constraints and specific custom form rules
@@ -328,7 +340,7 @@ export function useSaafForm() {
         ? ([0, 1, 2, 3, 4] as const)
         : ([0, 1, 2, 3] as const)
       const issues = steps.flatMap((step) =>
-        getSaafStepIssues(step, draft, includeReservation)
+        getSaafStepIssues(step, draft, includeReservation, validationOptions)
       )
 
       // When the wizard includes the reservation step, it must hold at least one
@@ -355,7 +367,7 @@ export function useSaafForm() {
       setShowErrors(false)
       return true
     },
-    [draft, includeReservation, revealInvalidFields, setShowErrors]
+    [draft, includeReservation, validationOptions, revealInvalidFields, setShowErrors]
   )
 
   const handleClearForm = useCallback(() => {

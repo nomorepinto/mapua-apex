@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { FieldWarning } from "@/components/forms/field-warning"
 import { EventTimeFields } from "@/components/submission/event-time-fields"
 import { ONLINE_VENUE } from "@/components/submission/constants"
-import { useStudentCampusesQuery } from "@/hooks/use-campuses"
+import { useAdminCampusesQuery, useStudentCampusesQuery } from "@/hooks/use-campuses"
 import {
   clockFromDraft,
   combineEventTime,
@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   minEventDateKey,
   parseDateKey,
+  todayDateKey,
 } from "@/lib/date-key"
 import {
   blockNonDecimalKeys,
@@ -64,10 +65,14 @@ export function ActivityDetailsSection({
   values,
   onChange,
   includeReservation = false,
+  bypassLeadTime = false,
+  useAdminCatalog = false,
 }: {
   values: DetailsFields
   onChange: (key: any, value: any) => void
   includeReservation?: boolean
+  bypassLeadTime?: boolean
+  useAdminCatalog?: boolean
 }) {
   const storedEventName = useOrgStore((state) => state.eventName)
   const displayTitle = values.activityTitle || storedEventName || ""
@@ -78,7 +83,7 @@ export function ActivityDetailsSection({
     }
   }, [values.activityTitle, displayTitle, onChange])
 
-  const minStartDate = minEventDateKey()
+  const minStartDate = bypassLeadTime ? todayDateKey() : minEventDateKey()
   const minEndDate =
     values.dateOfEvent && values.dateOfEvent > minStartDate
       ? values.dateOfEvent
@@ -136,7 +141,9 @@ export function ActivityDetailsSection({
   // in that flow: the venue is locked to the campus picked in the reservation
   // step and rendered read-only below. Without a reservation, "Online" stays an
   // option. See the matching guard in `useSaafForm` that clears a stale value.
-  const campusesQuery = useStudentCampusesQuery()
+  const adminCampusesQuery = useAdminCampusesQuery({ enabled: useAdminCatalog })
+  const studentCampusesQuery = useStudentCampusesQuery({ enabled: !useAdminCatalog })
+  const campusesQuery = useAdminCatalog ? adminCampusesQuery : studentCampusesQuery
   const campusNames = (campusesQuery.data ?? []).map((campus) => campus.name)
   const venueOptions = includeReservation
     ? campusNames
@@ -299,7 +306,9 @@ export function ActivityDetailsSection({
             )}
             {!includeReservation && (
               <span className="block text-[10px] text-neutral-500">
-                At least 10 days from today
+                {bypassLeadTime
+                  ? "Today or later (10-day requirement bypassed by OSAAR)"
+                  : "At least 10 days from today"}
               </span>
             )}
             <input

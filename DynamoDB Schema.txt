@@ -84,6 +84,10 @@ GSI1SK: SUBMISSION#uuid
 GSI2PK: SIGNATORY#uuid   (sparse: present while pending or returned on a desk)
 GSI2SK: timestamp
 finished_at: timestamp   (sparse: stamped when status becomes "finished" via OSAAR post-evaluation approval — see POSTEVAL)
+created_by_osaar: boolean   (sparse: true when created via POST /api/v1/admins/submissions)
+lead_time_bypassed: boolean   (sparse: true when created with the 10-day lead-time requirement bypassed)
+approval_overridden: boolean   (sparse: true when OSAAR created the submission with override_approval = true)
+bypass_reason: string   (sparse: optional reason note explaining the bypass/override)
 
 activity_classification: {
   activity_type: "co-curricular" | "extra-curricular"

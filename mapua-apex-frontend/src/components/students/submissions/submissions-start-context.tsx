@@ -11,9 +11,16 @@ import { useNavigate } from "react-router"
 import { DEFAULT_SAAF_DRAFT } from "@/components/submission/constants"
 import { useOrgStore } from "@/stores/org-store"
 
+export type SubmissionStartMode = "student" | "osaar"
+
 interface SubmissionsStartState {
+  mode: SubmissionStartMode
   eventName: string
   reserveFacilities: "yes" | "no" | ""
+  organizationId: string
+  organizationName: string
+  overrideApproval: boolean
+  bypassReason: string
   error: string | null
   guideOpen: boolean
 }
@@ -21,6 +28,9 @@ interface SubmissionsStartState {
 interface SubmissionsStartActions {
   changeEventName: (value: string) => void
   changeReserveFacilities: (value: "yes" | "no" | "") => void
+  changeOrganization: (id: string, name: string) => void
+  changeOverrideApproval: (override: boolean) => void
+  changeBypassReason: (reason: string) => void
   submit: (event: FormEvent) => void
   setGuideOpen: (open: boolean) => void
 }
@@ -43,19 +53,49 @@ export function useSubmissionsStart() {
   return value
 }
 
-export function SubmissionsStartProvider({ children }: { children: ReactNode }) {
+export function SubmissionsStartProvider({
+  children,
+  mode = "student",
+}: {
+  children: ReactNode
+  mode?: SubmissionStartMode
+}) {
   const navigate = useNavigate()
   const savedName = useOrgStore((state) => state.eventName)
   const savedChoice = useOrgStore((state) => state.reserveFacilities)
+  const savedOsaar = useOrgStore((state) => state.osaarSubmission)
+
   const [eventName, setEventName] = useState(savedName)
   const [reserveFacilities, setReserveFacilities] = useState<"yes" | "no" | "">(
     savedChoice ?? ""
+  )
+  const [organizationId, setOrganizationId] = useState(
+    savedOsaar?.organizationId ?? ""
+  )
+  const [organizationName, setOrganizationName] = useState(
+    savedOsaar?.organizationName ?? ""
+  )
+  const [overrideApproval, setOverrideApproval] = useState(
+    savedOsaar?.overrideApproval ?? false
+  )
+  const [bypassReason, setBypassReason] = useState(
+    savedOsaar?.bypassReason ?? ""
   )
   const [error, setError] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
 
   const value: SubmissionsStartContextValue = {
-    state: { eventName, reserveFacilities, error, guideOpen },
+    state: {
+      mode,
+      eventName,
+      reserveFacilities,
+      organizationId,
+      organizationName,
+      overrideApproval,
+      bypassReason,
+      error,
+      guideOpen,
+    },
     actions: {
       changeEventName: (next) => {
         setEventName(next)
@@ -65,11 +105,27 @@ export function SubmissionsStartProvider({ children }: { children: ReactNode }) 
         setReserveFacilities(next)
         setError(null)
       },
+      changeOrganization: (id, name) => {
+        setOrganizationId(id)
+        setOrganizationName(name)
+        setError(null)
+      },
+      changeOverrideApproval: (next) => {
+        setOverrideApproval(next)
+        setError(null)
+      },
+      changeBypassReason: (next) => {
+        setBypassReason(next)
+      },
       setGuideOpen,
       submit: (event) => {
         event.preventDefault()
         const name = eventName.trim()
 
+        if (mode === "osaar" && !organizationId) {
+          setError("Please select the organization for this activity.")
+          return
+        }
         if (name.length === 0) {
           setError("This field is required.")
           return
@@ -90,17 +146,48 @@ export function SubmissionsStartProvider({ children }: { children: ReactNode }) 
         const existingDraft = useOrgStore.getState().saafDraft
         const wasEditing = Boolean(useOrgStore.getState().editingEventId)
         useOrgStore.getState().clearEditingSubmission()
-        if (wasEditing) {
-          useOrgStore.getState().clearSaafDraft()
-          useOrgStore.getState().clearReservationDraft()
+        if (wasEditing || mode === "osaar") {
+          if (wasEditing) {
+            useOrgStore.getState().clearSaafDraft()
+            useOrgStore.getState().clearReservationDraft()
+          }
         }
         useOrgStore.getState().setSubmissionStart(name, reserveFacilities)
-        useOrgStore.getState().setSaafDraft({
+
+        if (mode === "osaar") {
+          useOrgStore.getState().setOsaarSubmission({
+            organizationId,
+            organizationName,
+            overrideApproval,
+            bypassReason: bypassReason.trim(),
+          })
+        } else {
+          useOrgStore.getState().clearOsaarSubmission()
+        }
+
+        const baseDraft = {
           ...DEFAULT_SAAF_DRAFT,
           ...(wasEditing ? {} : (existingDraft ?? {})),
           activityTitle: name,
-        })
-        navigate("/students/submissions/saaf")
+        }
+
+        useOrgStore.getState().setSaafDraft(
+          mode === "osaar" && organizationName
+            ? {
+                ...baseDraft,
+                proponents: baseDraft.proponents.map((proponent) => ({
+                  ...proponent,
+                  orgOrCourseSection: organizationName,
+                })),
+              }
+            : baseDraft
+        )
+
+        navigate(
+          mode === "osaar"
+            ? "/osaar/submissions/saaf"
+            : "/students/submissions/saaf"
+        )
       },
     },
   }

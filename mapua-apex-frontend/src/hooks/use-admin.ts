@@ -128,13 +128,14 @@ export function useDeleteAnnouncementMutation() {
 /**
  * Fetch all registered organizations
  */
-export function useOrganizationsQuery() {
+export function useOrganizationsQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ADMIN_KEYS.organizations,
     queryFn: async () => {
       const res = await apiClient.get<{ data: ApiOrganization[] }>("/admins/organizations")
       return res.data || []
     },
+    enabled: options?.enabled ?? true,
   })
 }
 

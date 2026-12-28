@@ -33,12 +33,14 @@ import {
   STEP_PREFIXES_WITH_RESERVATION,
   STEP_PREFIXES_NO_RESERVATION,
 } from "@/components/submission/validate-saaf-step"
-import { useSaafForm } from "@/hooks/use-saaf-form"
+import { useSaafForm, type SaafFormMode } from "@/hooks/use-saaf-form"
 import { useOrgStore } from "@/stores/org-store"
 
 type SaafFormModel = ReturnType<typeof useSaafForm>
 
 interface SaafFormState {
+  mode: SaafFormMode
+  bypassLeadTime: boolean
   draft: SaafDraft
   step: WizardStepIndex
   farthestStep: WizardStepIndex
@@ -99,21 +101,23 @@ function earnedStepFromDraft(
   draft: SaafDraft,
   finalStep: WizardStepIndex,
   includeReservation: boolean,
-  reservationDraft: any
+  reservationDraft: any,
+  bypassLeadTime: boolean
 ): WizardStepIndex {
   let earned: WizardStepIndex = 0
   const stepsToCheck = includeReservation
     ? ([0, 1, 2, 3, 4] as const)
     : ([0, 1, 2, 3] as const)
+  const validationOptions = bypassLeadTime ? { bypassLeadTime: true } : undefined
 
   for (const index of stepsToCheck) {
     if (includeReservation && index === 2) {
       if (!isReservationStepComplete(reservationDraft, draft.activityVenue, draft.expectedParticipants) ||
-        !isSaafStepComplete(2, draft, true)) {
+        !isSaafStepComplete(2, draft, true, validationOptions)) {
         break
       }
     } else {
-      if (!isSaafStepComplete(index as SaafStepIndex, draft, includeReservation)) {
+      if (!isSaafStepComplete(index as SaafStepIndex, draft, includeReservation, validationOptions)) {
         break
       }
     }
@@ -130,10 +134,18 @@ export function useSaafFormContext() {
   return value
 }
 
-export function SaafProvider({ children }: { children: ReactNode }) {
+export function SaafProvider({
+  children,
+  mode = "student",
+}: {
+  children: ReactNode
+  mode?: SaafFormMode
+}) {
+  const isOsaar = mode === "osaar"
+  const validationOptions = isOsaar ? { bypassLeadTime: true } : undefined
   const formRef = useRef<HTMLFormElement>(null)
   const navigate = useNavigate()
-  const form = useSaafForm()
+  const form = useSaafForm(mode)
   const { draft } = form
   const [requestedStep, setStep] = useState<WizardStepIndex>(0)
   const [advancedStep, setAdvancedStep] = useState<WizardStepIndex>(0)
@@ -153,7 +165,7 @@ export function SaafProvider({ children }: { children: ReactNode }) {
   const farthestStep = Math.min(
     Math.max(
       advancedStep,
-      earnedStepFromDraft(draft, finalStep, includeReservation, reservationDraft)
+      earnedStepFromDraft(draft, finalStep, includeReservation, reservationDraft, isOsaar)
     ),
     finalStep
   ) as WizardStepIndex
@@ -168,7 +180,8 @@ export function SaafProvider({ children }: { children: ReactNode }) {
     const issues = getSaafStepIssues(
       targetStep as SaafStepIndex,
       draft,
-      includeReservation
+      includeReservation,
+      validationOptions
     )
     if (includeReservation && targetStep === 2) {
       issues.push(
@@ -193,7 +206,12 @@ export function SaafProvider({ children }: { children: ReactNode }) {
       // Never skip past a page that still has open items: take the proponent
       // there and reveal it instead of silently ignoring the click.
       const blocker =
-        firstIncompleteWizardStep(draft, includeReservation, reservationDraft) ?? next
+        firstIncompleteWizardStep(
+          draft,
+          includeReservation,
+          reservationDraft,
+          validationOptions
+        ) ?? next
       if (blocker !== step) setStep(blocker)
       form.validateStep(blocker, formRef.current)
       return
@@ -222,11 +240,11 @@ export function SaafProvider({ children }: { children: ReactNode }) {
   const currentStepComplete =
     includeReservation && step === 2
       ? isReservationStepComplete(reservationDraft, draft.activityVenue, draft.expectedParticipants) &&
-      isSaafStepComplete(2, draft, true)
-      : isSaafStepComplete(step as SaafStepIndex, draft, includeReservation)
+      isSaafStepComplete(2, draft, true, validationOptions)
+      : isSaafStepComplete(step as SaafStepIndex, draft, includeReservation, validationOptions)
 
   const formComplete =
-    isSaafDraftComplete(draft, includeReservation) &&
+    isSaafDraftComplete(draft, includeReservation, validationOptions) &&
     (!includeReservation ||
       isReservationStepComplete(reservationDraft, draft.activityVenue, draft.expectedParticipants))
 
@@ -237,6 +255,8 @@ export function SaafProvider({ children }: { children: ReactNode }) {
 
   const value: SaafFormContextValue = {
     state: {
+      mode,
+      bypassLeadTime: isOsaar,
       draft,
       step,
       farthestStep,
@@ -309,7 +329,8 @@ export function SaafProvider({ children }: { children: ReactNode }) {
         const blocker = firstIncompleteWizardStep(
           draft,
           includeReservation,
-          reservationDraft
+          reservationDraft,
+          validationOptions
         )
         if (blocker === null || blocker === step) return
         setStep(blocker)
@@ -319,7 +340,7 @@ export function SaafProvider({ children }: { children: ReactNode }) {
       savePdf: form.handleSavePdf,
       dismissSuccess: () => {
         form.setSuccessDismissed(true)
-        navigate("/students/dashboard")
+        navigate(isOsaar ? "/osaar/dashboard" : "/students/dashboard")
       },
       attachForm: (node) => {
         formRef.current = node
