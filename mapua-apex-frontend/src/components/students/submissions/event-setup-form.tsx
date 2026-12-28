@@ -41,6 +41,7 @@ export function EventSetupForm() {
             id="eventName"
             name="eventName"
             nativeInput
+            autoComplete="off"
             placeholder="e.g. Tech Week 2026"
             maxLength={60}
             type="text"
