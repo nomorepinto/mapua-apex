@@ -112,7 +112,7 @@ class SubmissionController extends Controller
         DynamoDbItems $items,
     ): SubmissionResource {
         $validated = $request->validate([
-            'nature' => ['required', 'string', 'in:major,minor,Major,Minor'],
+            'nature' => ['required', 'string', 'in:major,minor,unclassified,Major,Minor,Unclassified'],
         ]);
 
         $item = $submissions->require($event, $submission);

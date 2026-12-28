@@ -75,6 +75,10 @@ const ActivityRow = memo(function ActivityRow({ activity, onSelect }: ActivityRo
             <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-700 border border-neutral-200/60">
               Minor
             </span>
+          ) : activity.nature?.toLowerCase() === "unclassified" ? (
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-600 border border-neutral-200/60">
+              Unclassified
+            </span>
           ) : null}
         </div>
       </TableCell>

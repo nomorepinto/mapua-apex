@@ -225,6 +225,16 @@ class SubmissionControllerTest extends TestCase
 
         $stored = $db->find('EVENT#e001', 'SUBMISSION#s001');
         $this->assertSame('major', $stored['activity_classification']['nature'] ?? null);
+
+        $unclassifiedResponse = $this->withSignatoryAuth()->patchJson('/api/v1/signatories/events/e001/submissions/s001/classification', [
+            'nature' => 'unclassified',
+        ]);
+
+        $unclassifiedResponse->assertOk()
+            ->assertJsonPath('data.activity_classification.nature', 'unclassified');
+
+        $stored = $db->find('EVENT#e001', 'SUBMISSION#s001');
+        $this->assertSame('unclassified', $stored['activity_classification']['nature'] ?? null);
     }
 
     public function test_approve_walks_the_stored_signatory_sequence(): void

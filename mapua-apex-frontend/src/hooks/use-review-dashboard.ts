@@ -178,7 +178,7 @@ export function useReviewDashboard() {
   )
 
   const handleClassificationChange = useCallback(
-    async (nature: "major" | "minor") => {
+    async (nature: "major" | "minor" | "unclassified") => {
       if (!activeKeys) return
       if (activeActivity?.nature?.toLowerCase() === nature.toLowerCase()) return
       setActionError(null)

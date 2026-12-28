@@ -96,7 +96,7 @@ bypass_reason: string   (sparse: optional reason note explaining the bypass/over
 activity_classification: {
   activity_type: "co-curricular" | "extra-curricular"
   total_org_members: number
-  nature: "major" | "minor"   (OSAAR-set via the signatory classification PATCH; not part of the student create body)
+  nature: "major" | "minor" | "unclassified"   (OSAAR-set via the signatory classification PATCH; not part of the student create body)
 }
 proponents: [{
   id, position_title, first_name, middle_name, last_name, suffix,

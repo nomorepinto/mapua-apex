@@ -213,6 +213,10 @@ export function SubmissionDetailDialog() {
                       <span className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-neutral-700">
                         Minor Event
                       </span>
+                    ) : selectedActivity.nature?.toLowerCase() === "unclassified" ? (
+                      <span className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-neutral-600">
+                        Unclassified
+                      </span>
                     ) : (
                       <span className="text-xs italic text-neutral-400">
                         Pending classification

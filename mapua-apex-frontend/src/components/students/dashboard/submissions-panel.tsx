@@ -46,6 +46,9 @@ function natureBadgeClass(nature: string | undefined, status: string) {
   if (nature === "minor") {
     return "text-[#10B981] bg-emerald-50"
   }
+  if (nature === "unclassified") {
+    return "text-neutral-700 bg-neutral-100"
+  }
   return statusTextColor(status)
 }
 

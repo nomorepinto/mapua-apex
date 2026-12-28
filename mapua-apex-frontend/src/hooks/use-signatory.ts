@@ -164,7 +164,7 @@ export function useUpdateEventClassificationMutation() {
     }: {
       eventId: string
       submissionId: string
-      nature: "major" | "minor"
+      nature: "major" | "minor" | "unclassified"
     }) => {
       const res = await apiClient.patch<{ data: ApiSubmission }>(
         `/signatories/events/${eventId}/submissions/${submissionId}/classification`,

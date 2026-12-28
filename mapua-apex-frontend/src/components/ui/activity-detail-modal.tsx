@@ -28,7 +28,7 @@ export interface ActivityDetailModalProps {
   actionError?: string | null
   isOsaar?: boolean
   isUpdatingClassification?: boolean
-  onClassificationChange?: (nature: "major" | "minor") => void | Promise<void>
+  onClassificationChange?: (nature: "major" | "minor" | "unclassified") => void | Promise<void>
   onAction?: (
     action: "approve" | "return" | "reject" | "defer",
     activityId: string,
@@ -129,7 +129,9 @@ const ActivityDetailModal = memo(function ActivityDetailModal({
                         Event Classification
                       </h4>
                       <span className="inline-flex items-center rounded-full bg-[#8B0000]/10 border border-[#8B0000]/20 px-3 py-1 text-xs font-bold text-[#8B0000] capitalize">
-                        {displayActivity.nature} Event
+                        {displayActivity.nature.toLowerCase() === "unclassified"
+                          ? "Unclassified"
+                          : `${displayActivity.nature} Event`}
                       </span>
                     </div>
                   ) : null
@@ -183,6 +185,26 @@ const ActivityDetailModal = memo(function ActivityDetailModal({
                         )}
                       >
                         Major Event
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isUpdatingClassification || isActing}
+                        onClick={() => {
+                          if (displayActivity.nature?.toLowerCase() !== "unclassified") {
+                            onClassificationChange?.("unclassified")
+                          }
+                        }}
+                        className={cn(
+                          "rounded-md px-4 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5",
+                          isUpdatingClassification || isActing
+                            ? "cursor-not-allowed opacity-60 pointer-events-none"
+                            : "cursor-pointer",
+                          displayActivity.nature?.toLowerCase() === "unclassified"
+                            ? "bg-[#8B0000] text-white shadow-xs"
+                            : "text-neutral-700 hover:text-neutral-900"
+                        )}
+                      >
+                        Unclassified
                       </button>
                     </div>
                     {!displayActivity.nature ? (
@@ -253,6 +275,10 @@ const ActivityDetailModal = memo(function ActivityDetailModal({
                     ) : displayActivity.nature?.toLowerCase() === "minor" ? (
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-700 border border-neutral-200">
                         Minor Event
+                      </span>
+                    ) : displayActivity.nature?.toLowerCase() === "unclassified" ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-600 border border-neutral-200">
+                        Unclassified
                       </span>
                     ) : (
                       <span className="text-neutral-400 text-xs italic">

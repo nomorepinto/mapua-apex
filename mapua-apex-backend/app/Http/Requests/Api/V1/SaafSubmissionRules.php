@@ -18,7 +18,7 @@ final class SaafSubmissionRules
             'activity_classification' => ['required', 'array'],
             'activity_classification.activity_type' => ['required', 'in:co-curricular,extra-curricular'],
             'activity_classification.total_org_members' => ['required', 'integer', 'min:0'],
-            'activity_classification.nature' => ['nullable', 'string', 'in:major,minor,Major,Minor'],
+            'activity_classification.nature' => ['nullable', 'string', 'in:major,minor,unclassified,Major,Minor,Unclassified'],
             'proponents' => ['required', 'array', 'min:1'],
             'proponents.*.id' => ['required', 'string', 'max:64'],
             'proponents.*.position_title' => ['nullable', 'string', 'max:100'],

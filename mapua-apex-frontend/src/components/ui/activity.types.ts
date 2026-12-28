@@ -61,7 +61,7 @@ export interface Activity {
   representative: string
   decision: ActivityDecision
   type: string
-  nature?: "major" | "minor" | string
+  nature?: "major" | "minor" | "unclassified" | string
   status?: "Review" | "Returned" | "Rejected" | "Accepted" | "Pending Dean Approval" | "Cancelled"
   description: string
   venue: string

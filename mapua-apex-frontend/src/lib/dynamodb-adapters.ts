@@ -48,7 +48,7 @@ export interface ApiSubmission {
   activity_classification?: {
     activity_type?: string
     total_org_members?: number
-    nature?: "major" | "minor" | string
+    nature?: "major" | "minor" | "unclassified" | string
   }
   proponents?: Array<{
     id: string
@@ -406,8 +406,8 @@ export interface DashboardSubmissionRow {
   department: string
   id: string
   activity_classification: string
-  /** OSAAR-assigned event nature (major / minor). Undefined until OSAAR sets it. */
-  nature?: "major" | "minor"
+  /** OSAAR-assigned event nature (major / minor / unclassified). Undefined until OSAAR sets it. */
+  nature?: "major" | "minor" | "unclassified"
   current_signatory: string
   target_date: string
   date_of_event?: string
@@ -745,7 +745,7 @@ export function apiSubmissionToDashboardRow(
     department: departmentAbbreviation(firstProponent?.department),
     id: submission.submission_id,
     activity_classification: submission.activity_classification?.activity_type || "extra-curricular",
-    nature: (submission.activity_classification?.nature as "major" | "minor") || undefined,
+    nature: (submission.activity_classification?.nature as "major" | "minor" | "unclassified") || undefined,
     current_signatory: currentSignatoryLabel,
     target_date: submission.activity_details?.date_of_event || submission.sent_at,
     date_of_event: submission.activity_details?.date_of_event,
@@ -895,7 +895,7 @@ export function apiSubmissionToActivity(submission: ApiSubmission): Activity {
     submittedAt: submission.sent_at || "",
     representative: formatProponentName(firstProponent) || "—",
     type: submission.activity_classification?.activity_type || "extra-curricular",
-    nature: (submission.activity_classification?.nature as "major" | "minor") || undefined,
+    nature: (submission.activity_classification?.nature as "major" | "minor" | "unclassified") || undefined,
     decision,
     status,
     description: submission.activity_details?.description || "No description provided.",

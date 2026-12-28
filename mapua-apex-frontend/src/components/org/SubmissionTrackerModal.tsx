@@ -496,6 +496,10 @@ export function SubmissionTrackerModal({
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-700 border border-neutral-200">
                         Minor Event
                       </span>
+                    ) : activity.nature?.toLowerCase() === "unclassified" ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-600 border border-neutral-200">
+                        Unclassified
+                      </span>
                     ) : (
                       <span className="text-neutral-400 text-xs italic">
                         Pending classification
